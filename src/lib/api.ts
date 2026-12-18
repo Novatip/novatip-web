@@ -196,8 +196,14 @@ async function request<T>(path: string, init: RequestOptions = {}, jwt?: string)
   emitConnectionSuccess();
 
   if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-    const err = body["error"] as Record<string, unknown> | undefined;
+    const rawBody: unknown = await res.json().catch(() => ({}));
+    const body =
+      rawBody !== null && typeof rawBody === "object" ? (rawBody as Record<string, unknown>) : {};
+    const rawErr = body["error"];
+    const err =
+      rawErr !== null && typeof rawErr === "object"
+        ? (rawErr as Record<string, unknown>)
+        : undefined;
 
     // A 401 from any endpoint means the session is no longer valid, whether
     // it expired or was never valid to begin with. Handle it in one place
@@ -296,11 +302,11 @@ export const creatorApi = {
 
   updateProfile: (
     jwt: string,
-    data: { 
-      displayName?: string | null; 
-      bio?: string | null; 
-      avatarUrl?: string | null; 
-      email?: string | null 
+    data: {
+      displayName?: string | null;
+      bio?: string | null;
+      avatarUrl?: string | null;
+      email?: string | null;
     },
     options?: RequestOptions,
   ) =>
@@ -314,11 +320,7 @@ export const creatorApi = {
       jwt,
     ),
 
-  updateSplits: (
-    jwt: string,
-    splits: Split[],
-    options?: RequestOptions,
-  ) =>
+  updateSplits: (jwt: string, splits: Split[], options?: RequestOptions) =>
     request<{ creator: CreatorProfile }>(
       "/creators/me/splits",
       {
