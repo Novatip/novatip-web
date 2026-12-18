@@ -200,12 +200,16 @@ async function request<T>(path: string, init: RequestOptions = {}, jwt?: string)
   emitConnectionSuccess();
 
   if (!res.ok) {
-    const parsedBody: unknown = await res.json().catch(() => ({}));
+    const rawBody: unknown = await res.json().catch(() => ({}));
     const body =
-      typeof parsedBody === "object" && parsedBody !== null && !Array.isArray(parsedBody)
-        ? (parsedBody as Record<string, unknown>)
+      typeof rawBody === "object" && rawBody !== null && !Array.isArray(rawBody)
+        ? (rawBody as Record<string, unknown>)
         : {};
-    const err = body["error"] as Record<string, unknown> | undefined;
+    const rawErr = body["error"];
+    const err =
+      typeof rawErr === "object" && rawErr !== null && !Array.isArray(rawErr)
+        ? (rawErr as Record<string, unknown>)
+        : undefined;
 
     // A 401 from any endpoint means the session is no longer valid, whether
     // it expired or was never valid to begin with. Handle it in one place
@@ -304,11 +308,11 @@ export const creatorApi = {
 
   updateProfile: (
     jwt: string,
-    data: { 
-      displayName?: string | null; 
-      bio?: string | null; 
-      avatarUrl?: string | null; 
-      email?: string | null 
+    data: {
+      displayName?: string | null;
+      bio?: string | null;
+      avatarUrl?: string | null;
+      email?: string | null;
     },
     options?: RequestOptions,
   ) =>
