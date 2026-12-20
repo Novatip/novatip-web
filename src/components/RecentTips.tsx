@@ -18,6 +18,9 @@
  *     immediately so the supporter sees their tip right away.
  *   - Once the indexed version arrives (matched by fromAddress + amount)
  *     the optimistic entry is replaced — no duplicate.
+ *   - Once the fast-polling window elapses without a match, the entry
+ *     transitions to "unconfirmed" (kept briefly for visibility) rather
+ *     than disappearing silently or pulsing forever.
  */
 
 import { useEffect, useState, useCallback, useRef } from "react";
@@ -26,7 +29,7 @@ import { tipEvents, type TipSuccessPayload } from "@/lib/tipEvents";
 import { usePolling } from "@/hooks/usePolling";
 import { useAbortableRequest } from "@/hooks/useAbortableRequest";
 import { shortenAddress } from "@novatip/sdk";
-import { parseRawAmount, formatRawUsdc } from "@/lib/rawAmount";
+import { formatRawUsdc } from "@/lib/rawAmount";
 import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
 import { TimeAgo } from "@/components/ui/TimeAgo";
 import { timeAgo } from "@/lib/time";
@@ -65,21 +68,34 @@ export type FeedEntry = IndexedTip | PendingTip | UnconfirmedTip;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+const STROOPS_PER_USDC = 10_000_000n;
+let pendingCounter = 0;
+
+function createPendingId(): string {
+  pendingCounter += 1;
+  const uuid = typeof crypto !== "undefined" ? crypto.randomUUID?.() : undefined;
+  return uuid ? `pending-${uuid}` : `pending-${Date.now()}-${pendingCounter}`;
+}
+
 /**
  * Convert a dollar display string (e.g. "5" or "2.50") to raw stroops
  * (1 USDC = 10_000_000 stroops) using integer arithmetic to avoid
  * floating-point drift.
  */
 function displayAmountToStroops(display: string): bigint {
-  const [integer = "0", fraction = ""] = display.split(".");
+  const trimmed = display.trim();
+  if (!/^\d+(\.\d+)?$/.test(trimmed)) {
+    throw new Error(`Invalid display amount: ${display}`);
+  }
+  const [integer = "0", fraction = ""] = trimmed.split(".");
   const paddedFraction = fraction.padEnd(7, "0").slice(0, 7);
-  return BigInt(integer) * 10_000_000n + BigInt(paddedFraction);
+  return BigInt(integer) * STROOPS_PER_USDC + BigInt(paddedFraction);
 }
 
 /**
  * Return true when an indexed tip is the on-chain counterpart of a pending
  * optimistic entry — same sender AND the raw amount corresponds to the dollar
- * value the user submitted (≥ to survive rounding and split scenarios).
+ * value the user submitted (>= to survive rounding and split scenarios).
  */
 export function isMatch(indexed: IndexedTip, pending: PendingTip): boolean {
   if (indexed.fromAddress !== pending.fromAddress) return false;
@@ -91,40 +107,55 @@ export function isMatch(indexed: IndexedTip, pending: PendingTip): boolean {
 }
 
 /**
+ * Reconcile pending tips against a fresh indexed list, consuming at most one
+ * indexed tip per pending entry so rapid duplicate tips don't clear together.
+ */
+function partitionPendingTips(
+  indexed: IndexedTip[],
+  pending: PendingTip[],
+): PendingTip[] {
+  const claimedIds = new Set<string>();
+  const remaining: PendingTip[] = [];
+
+  for (const p of pending) {
+    const match = indexed.find((t) => !claimedIds.has(t.id) && isMatch(t, p));
+    if (match) {
+      claimedIds.add(match.id);
+      continue;
+    }
+    remaining.push(p);
+  }
+
+  return remaining;
+}
+
+/**
  * Merge a fresh list of indexed tips with any still-pending optimistic entries.
- *
- * An optimistic entry is considered "confirmed" (and therefore removed) when
- * the indexed list contains a tip from the same sender where the raw amount
- * corresponds to the same dollar value the user submitted.  We use a loose
- * match (same address, amount ≥ optimistic) to survive rounding and split
- * scenarios, but we always require both fields so a returning supporter's
- * earlier tip never clears their new pending entry.
- *
- * If the fast-polling window has elapsed without a match, the entry is
- * downgraded to "unconfirmed" so the UI can signal that something may have
- * gone wrong — rather than leaving a pulsing "confirming…" row indefinitely.
+ * Entries whose fast-polling window has elapsed are downgraded to "unconfirmed"
+ * so the UI signals a possible indexing delay instead of pulsing forever.
  */
 export function mergeWithPending(
   indexed: IndexedTip[],
   pending: PendingTip[],
   now = Date.now(),
 ): FeedEntry[] {
+  const claimedIds = new Set<string>();
   const unconfirmed: UnconfirmedTip[] = [];
   const stillPending: PendingTip[] = [];
 
   for (const p of pending) {
-    // confirmed — an indexed tip matches both address AND amount
-    if (indexed.some((t) => isMatch(t, p))) continue;
+    const match = indexed.find((t) => !claimedIds.has(t.id) && isMatch(t, p));
+    if (match) {
+      claimedIds.add(match.id);
+      continue;
+    }
     if (now > p.expiresAt) {
-      // Window elapsed without a match — downgrade to unconfirmed
       unconfirmed.push({ ...p, kind: "unconfirmed" });
     } else {
       stillPending.push(p);
     }
   }
 
-  // Pending (still-confirming) entries go at the top, followed by unconfirmed,
-  // then the indexed list.
   return [...stillPending, ...unconfirmed, ...indexed];
 }
 
@@ -138,6 +169,9 @@ export const FAST_INTERVAL = 3_000;
 
 /** How long to keep polling at FAST_INTERVAL after a tip, matching typical ledger-indexing latency. */
 export const FAST_WINDOW_MS = 30_000;
+
+/** How long an unconfirmed row stays visible before automatic garbage collection. */
+export const UNCONFIRMED_RETENTION_MS = 5 * 60_000;
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
@@ -158,31 +192,16 @@ export function RecentTips({ jwt, limit = 20 }: RecentTipsProps) {
   const [intervalMs, setIntervalMs] = useState(NORMAL_INTERVAL);
 
   const fastUntilRef = useRef<number | null>(null);
-
-  // Tracks ids from the previous successful fetch so new arrivals can be
-  // announced. Stays null until the first fetch resolves, which is how we
-  // avoid announcing the initial page load as "new" tips.
   const previousIndexedIdsRef = useRef<Set<string> | null>(null);
   const [announcement, setAnnouncement] = useState("");
-
-  // Keep a ref to pendingTips so the fetch callback can read the latest value
-  // without being re-created every time pendingTips changes.
-  const pendingRef = useRef<PendingTip[]>([]);
-  useEffect(() => {
-    pendingRef.current = pendingTips;
-  }, [pendingTips]);
 
   const fetchTips = useCallback(() => {
     run((signal) =>
       analyticsApi.recent(jwt, limit, { signal }).then((r) => {
         const fresh: IndexedTip[] = r.tips.map((t) => ({ kind: "indexed" as const, ...t }));
 
-        // Drop optimistic entries whose indexed counterpart has arrived,
-        // matched by both address AND amount — not just address alone.
-        setPendingTips((prev) => prev.filter((p) => !fresh.some((t) => isMatch(t, p))));
+        setPendingTips((prev) => partitionPendingTips(fresh, prev));
 
-        // Announce newly-arrived tips, skipping the very first fetch so the
-        // initial page load isn't read out as an "arrival".
         if (previousIndexedIdsRef.current !== null) {
           const newCount = fresh.filter((t) => !previousIndexedIdsRef.current!.has(t.id)).length;
           if (newCount > 0) {
@@ -197,28 +216,30 @@ export function RecentTips({ jwt, limit = 20 }: RecentTipsProps) {
   }, [jwt, limit, run]);
 
   const poll = useCallback(() => {
+    const now = Date.now();
     fetchTips();
-    // Prune entries that have outlived their confirmation window from state so
-    // the mergeWithPending render path doesn't keep downgrading them on every
-    // paint — they've already moved to "unconfirmed" in the UI.
-    setPendingTips((prev) => prev.filter((p) => Date.now() <= p.expiresAt));
-    if (fastUntilRef.current !== null && Date.now() > fastUntilRef.current) {
+
+    // Keep expired entries long enough to render as "unconfirmed", then prune
+    // stale rows past UNCONFIRMED_RETENTION_MS.
+    setPendingTips((prev) =>
+      prev.filter((p) => now - p.expiresAt <= UNCONFIRMED_RETENTION_MS),
+    );
+
+    if (fastUntilRef.current !== null && now > fastUntilRef.current) {
       fastUntilRef.current = null;
       setIntervalMs(NORMAL_INTERVAL);
     }
   }, [fetchTips]);
 
-  // Initial fetch + polling, paused while the tab is hidden.
-  // useAbortableRequest aborts any in-flight request on unmount itself.
   usePolling(poll, intervalMs, { onHidden: abortInFlight });
 
-  // On tip success: add optimistic entry + kick off fast polling
   useEffect(() => {
     const unsub = tipEvents.subscribe((payload: TipSuccessPayload) => {
-      const expiresAt = Date.now() + FAST_WINDOW_MS;
+      const now = Date.now();
+      const expiresAt = now + FAST_WINDOW_MS;
       const optimistic: PendingTip = {
         kind: "pending",
-        id: `pending-${Date.now()}`,
+        id: createPendingId(),
         fromAddress: payload.fromAddress,
         displayAmount: payload.amount,
         message: payload.message,
@@ -226,7 +247,6 @@ export function RecentTips({ jwt, limit = 20 }: RecentTipsProps) {
       };
 
       setPendingTips((prev) => [optimistic, ...prev]);
-
       fastUntilRef.current = expiresAt;
       fetchTips();
       setIntervalMs(FAST_INTERVAL);
@@ -234,7 +254,6 @@ export function RecentTips({ jwt, limit = 20 }: RecentTipsProps) {
     return unsub;
   }, [fetchTips]);
 
-  // Combine for rendering
   const feed: FeedEntry[] = mergeWithPending(indexedTips, pendingTips);
 
   return (
@@ -271,7 +290,6 @@ export function RecentTips({ jwt, limit = 20 }: RecentTipsProps) {
         </div>
       )}
 
-      {/* Non-blocking error notice — shown above the list so stale data remains visible */}
       {error && (
         <p className="text-sm text-danger mb-3" role="alert">
           {error}
@@ -330,7 +348,6 @@ function IndexedTipRow({ tip }: { tip: IndexedTip }) {
 function PendingTipRow({ tip }: { tip: PendingTip }) {
   return (
     <li className="flex items-start gap-3 opacity-70">
-      {/* Pulsing avatar to signal in-flight status */}
       <div className="h-8 w-8 rounded-full bg-brand-500/20 flex items-center justify-center shrink-0 animate-pulse">
         <span className="text-xs">💸</span>
       </div>
@@ -343,7 +360,6 @@ function PendingTipRow({ tip }: { tip: PendingTip }) {
           <p className="text-xs text-fg-faint mt-0.5 truncate">&ldquo;{tip.message}&rdquo;</p>
         )}
       </div>
-      {/* Confirming badge instead of a timestamp */}
       <span
         className="text-xs text-warning shrink-0 mt-0.5 flex items-center gap-1"
         aria-label="Tip is being confirmed on-chain"
@@ -355,11 +371,6 @@ function PendingTipRow({ tip }: { tip: PendingTip }) {
   );
 }
 
-/**
- * Shown when the fast-polling window has elapsed without an indexed match.
- * Signals to the creator that the tip may not have landed rather than
- * showing a forever-pulsing "confirming…" row.
- */
 function UnconfirmedTipRow({ tip }: { tip: UnconfirmedTip }) {
   return (
     <li className="flex items-start gap-3 opacity-50">
@@ -375,7 +386,6 @@ function UnconfirmedTipRow({ tip }: { tip: UnconfirmedTip }) {
           <p className="text-xs text-fg-faint mt-0.5 truncate">&ldquo;{tip.message}&rdquo;</p>
         )}
       </div>
-      {/* Unconfirmed badge — no pulse, dimmer colour */}
       <span
         className="text-xs text-fg-faint shrink-0 mt-0.5 flex items-center gap-1"
         aria-label="Tip could not be confirmed on-chain"

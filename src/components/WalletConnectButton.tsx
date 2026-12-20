@@ -18,63 +18,91 @@ interface WalletConnectButtonProps {
   className?: string;
 }
 
+const FREIGHTER_INSTALL_URL = "https://freighter.app";
+const FREIGHTER_NOT_INSTALLED_PREFIX =
+  "Freighter wallet extension not found. Install it from ";
+const FREIGHTER_NOT_INSTALLED_SUFFIX = ", then reload this page.";
+
+function DisconnectIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M9 5H5v14h4M14 8l4 4-4 4M9 12h9" />
+    </svg>
+  );
+}
+
 // The connected-account chip in the header. A creator setting up splits or
 // pointing a collaborator at their account has no other way to get the full
 // address out of the shortened display, so the chip itself copies it.
 function AddressChip({ publicKey }: { publicKey: string }) {
   const { copied, failed, copy } = useCopyToClipboard();
 
+  const label = copied
+    ? "Full address copied"
+    : failed
+      ? "Couldn't copy address — try again"
+      : `Copy full wallet address ${publicKey}`;
+
   return (
     <button
       type="button"
       onClick={() => void copy(publicKey)}
+      title={copied ? "Copied to clipboard" : `Click to copy: ${publicKey}`}
       className={cn(
-        "flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg border text-xs font-mono transition-colors",
+        "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2 py-1.5 font-mono text-xs transition-colors sm:px-3",
         "focus:outline-none focus:ring-2 focus:ring-brand-500/50",
         failed
-          ? "bg-danger/10 border-danger/20 text-danger"
-          : "bg-success/10 border-success/20 text-success hover:bg-success/15",
+          ? "border-danger/20 bg-danger/10 text-danger hover:bg-danger/15"
+          : "border-success/20 bg-success/10 text-success hover:bg-success/15",
       )}
-      aria-label={
-        copied
-          ? "Full address copied"
-          : failed
-            ? "Couldn't copy address — try again"
-            : `Copy full wallet address ${publicKey}`
-      }
+      aria-label={label}
+      aria-live="polite"
     >
       <span
-        className="h-1.5 w-1.5 rounded-full bg-success animate-pulse-slow shrink-0"
+        className={cn(
+          "h-1.5 w-1.5 shrink-0 rounded-full",
+          failed ? "bg-danger" : "animate-pulse-slow bg-success",
+        )}
         aria-hidden="true"
       />
-      {copied ? "Copied!" : failed ? "Copy failed" : shortenAddress(publicKey)}
+      <span>
+        {copied ? "Copied!" : failed ? "Copy failed" : shortenAddress(publicKey)}
+      </span>
     </button>
   );
 }
 
-// The not-installed error reads "Freighter wallet extension not found.
-// Install it from freighter.app, then reload this page." — this splits that
-// sentence around the bare domain so it can render as a real link instead of
-// unclickable text a first-time visitor has to retype.
-const FREIGHTER_NOT_INSTALLED_PREFIX = "Freighter wallet extension not found. Install it from ";
-const FREIGHTER_NOT_INSTALLED_SUFFIX = ", then reload this page.";
-
 function ConnectionError({
   error,
   errorCode,
+  prefix = "",
 }: {
   error: string;
   errorCode: WalletErrorCode | null;
+  prefix?: string;
 }) {
   if (errorCode === "FREIGHTER_NOT_INSTALLED") {
     return (
-      <p className="text-xs text-danger max-w-xs text-right">
+      <p
+        role="alert"
+        aria-live="polite"
+        className="max-w-xs text-right text-xs text-danger"
+      >
         {FREIGHTER_NOT_INSTALLED_PREFIX}
         <a
-          href="https://freighter.app"
+          href={FREIGHTER_INSTALL_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="underline hover:text-danger/80"
+          className="underline underline-offset-2 hover:text-danger/80 focus:outline-none focus:ring-2 focus:ring-brand-500/50"
         >
           freighter.app
         </a>
@@ -83,10 +111,22 @@ function ConnectionError({
     );
   }
 
-  return <p className="text-xs text-danger max-w-xs text-right">{error}</p>;
+  return (
+    <p
+      role="alert"
+      aria-live="polite"
+      className="max-w-xs text-right text-xs text-danger"
+    >
+      {prefix}
+      {error}
+    </p>
+  );
 }
 
-export function WalletConnectButton({ size = "md", className }: WalletConnectButtonProps) {
+export function WalletConnectButton({
+  size = "md",
+  className,
+}: WalletConnectButtonProps) {
   const {
     publicKey,
     isConnected,
@@ -109,36 +149,32 @@ export function WalletConnectButton({ size = "md", className }: WalletConnectBut
               variant="secondary"
               size="sm"
               loading={isSigningIn}
-              onClick={retrySignIn}
+              disabled={isSigningIn}
+              onClick={() => void retrySignIn()}
               aria-label="Retry sign-in"
+              aria-busy={isSigningIn}
             >
-              {isSigningIn ? "Signing in..." : "Retry sign-in"}
+              {isSigningIn ? "Signing in…" : "Retry sign-in"}
             </Button>
           )}
           <Button
             variant="ghost"
             size="sm"
             className={className}
-            onClick={disconnect}
+            onClick={() => void disconnect()}
             aria-label="Disconnect wallet"
+            title="Disconnect wallet"
           >
-            <svg
-              className="h-4 w-4 sm:hidden"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              aria-hidden="true"
-            >
-              <path d="M9 5H5v14h4M14 8l4 4-4 4M9 12h9" />
-            </svg>
+            <DisconnectIcon className="h-4 w-4 sm:hidden" />
             <span className="hidden sm:inline">Disconnect</span>
           </Button>
         </div>
         {error && (
-          <p role="alert" className="text-xs text-danger max-w-xs text-right">
-            Sign-in failed: {error}
-          </p>
+          <ConnectionError
+            error={error}
+            errorCode={errorCode}
+            prefix="Sign-in failed: "
+          />
         )}
       </div>
     );
@@ -150,8 +186,10 @@ export function WalletConnectButton({ size = "md", className }: WalletConnectBut
         variant="primary"
         size={size}
         loading={isConnecting}
+        disabled={isConnecting}
         className={className}
-        onClick={connect}
+        onClick={() => void connect()}
+        aria-busy={isConnecting}
       >
         {isConnecting ? "Connecting…" : "Connect Wallet"}
       </Button>
