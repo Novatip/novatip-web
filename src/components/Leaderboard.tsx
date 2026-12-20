@@ -7,7 +7,7 @@
  * Fetches on mount and re-fetches whenever a tip succeeds (via tipEvents).
  */
 
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { analyticsApi } from "@/lib/api";
 import { tipEvents, type TipSuccessPayload } from "@/lib/tipEvents";
 import { useAbortableRequest } from "@/hooks/useAbortableRequest";
@@ -23,7 +23,8 @@ interface Supporter {
   totalAmountRaw: string;
 }
 
-const MEDALS = ["🥇", "🥈", "🥉"];
+const MEDALS = ["🥇", "🥈", "🥉"] as const;
+const REFETCH_COALESCE_MS = 400;
 
 interface LeaderboardProps {
   jwt: string;
@@ -37,10 +38,16 @@ interface LeaderboardProps {
 }
 
 export function Leaderboard({ jwt, limit = 10, slug }: LeaderboardProps) {
-  const { data: supporters, loading, error, run } = useAbortableRequest<Supporter[]>([]);
+  const { data, loading, error, run } = useAbortableRequest<Supporter[]>([]);
+  const supporters = data ?? [];
+  const lastEventFetchRef = useRef<number>(0);
 
   const fetchSupporters = useCallback(() => {
-    run((signal) => analyticsApi.topSupporters(jwt, limit, { signal }).then((r) => r.supporters));
+    run((signal) =>
+      analyticsApi
+        .topSupporters(jwt, limit, { signal })
+        .then((r) => r.supporters),
+    );
   }, [jwt, limit, run]);
 
   // Initial fetch
@@ -54,6 +61,11 @@ export function Leaderboard({ jwt, limit = 10, slug }: LeaderboardProps) {
   useEffect(() => {
     const unsub = tipEvents.subscribe((payload: TipSuccessPayload) => {
       if (slug && payload.slug !== slug) return;
+
+      const now = Date.now();
+      if (now - lastEventFetchRef.current < REFETCH_COALESCE_MS) return;
+      lastEventFetchRef.current = now;
+
       fetchSupporters();
     });
     return unsub;
@@ -65,13 +77,13 @@ export function Leaderboard({ jwt, limit = 10, slug }: LeaderboardProps) {
         <CardTitle level={2}>Top Supporters</CardTitle>
       </CardHeader>
 
-      {loading && (
-        <div className="space-y-3">
+      {loading && supporters.length === 0 && (
+        <div className="space-y-3" aria-busy="true">
           {[1, 2, 3].map((i) => (
             <div key={i} className="flex items-center gap-3 animate-pulse">
-              <div className="h-8 w-8 rounded-full bg-hairline" />
-              <div className="flex-1 h-4 rounded bg-hairline" />
-              <div className="h-4 w-16 rounded bg-hairline" />
+              <div className="h-8 w-8 rounded-full bg-hairline shrink-0" />
+              <div className="h-4 flex-1 rounded bg-hairline" />
+              <div className="h-4 w-16 rounded bg-hairline shrink-0" />
             </div>
           ))}
         </div>
@@ -79,19 +91,22 @@ export function Leaderboard({ jwt, limit = 10, slug }: LeaderboardProps) {
 
       {/* Non-blocking error notice — shown above the list so stale data remains visible */}
       {error && (
-        <p className="text-sm text-danger mb-3" role="alert">
+        <p className="mb-3 text-sm text-danger" role="alert">
           {error}
         </p>
       )}
 
-      {!loading && supporters.length === 0 && (
-        <p className="text-sm text-fg-faint py-4 text-center">
+      {!loading && !error && supporters.length === 0 && (
+        <p className="py-4 text-center text-sm text-fg-faint">
           No supporters yet — share your tip link!
         </p>
       )}
 
-      {!loading && supporters.length > 0 && (
-        <ol className="space-y-2" aria-label="Top supporters leaderboard">
+      {supporters.length > 0 && (
+        <ol
+          className={cn("space-y-2", loading && "opacity-75 transition-opacity")}
+          aria-label="Top supporters leaderboard"
+        >
           {supporters.map((s, i) => (
             <SupporterRow key={s.fromAddress} supporter={s} rank={i} />
           ))}
@@ -103,38 +118,55 @@ export function Leaderboard({ jwt, limit = 10, slug }: LeaderboardProps) {
 
 // ── Row ───────────────────────────────────────────────────────────────────────
 
-function SupporterRow({ supporter, rank }: { supporter: Supporter; rank: number }) {
+interface SupporterRowProps {
+  supporter: Supporter;
+  rank: number;
+}
+
+function SupporterRow({ supporter, rank }: SupporterRowProps) {
+  const medal = rank < MEDALS.length ? MEDALS[rank] : undefined;
+
   return (
     <li
       className={cn(
         "flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors",
-        rank === 0 ? "bg-warning/10 border border-warning/20" : "hover:bg-surface-strong",
+        rank === 0
+          ? "border border-warning/20 bg-warning/10"
+          : "hover:bg-surface-strong",
       )}
     >
       {/* Rank. The medal is decoration on top of the rank, so it is hidden from
           assistive technology — otherwise the first row announces both the
           label and the emoji, e.g. "Rank 1, first place medal". */}
-      <span className="w-6 text-center text-sm" aria-label={`Rank ${rank + 1}`}>
+      <span
+        className="w-6 shrink-0 text-center text-sm tabular-nums"
+        aria-label={`Rank ${rank + 1}`}
+      >
         <span aria-hidden="true">
-          {MEDALS[rank] ?? <span className="text-fg-dim font-mono text-xs">{rank + 1}</span>}
+          {medal ?? (
+            <span className="font-mono text-xs text-fg-dim">{rank + 1}</span>
+          )}
         </span>
       </span>
 
       {/* Address + copy control */}
-      <span className="flex-1 min-w-0 flex items-center gap-1.5">
-        <span className="font-mono text-sm text-fg-muted truncate">
+      <span className="flex min-w-0 flex-1 items-center gap-1.5">
+        <span
+          className="truncate font-mono text-sm text-fg-muted"
+          title={supporter.fromAddress}
+        >
           {shortenAddress(supporter.fromAddress)}
         </span>
         <CopyAddressButton address={supporter.fromAddress} />
       </span>
 
       {/* Tip count */}
-      <span className="text-xs text-fg-faint hidden sm:block">
+      <span className="hidden shrink-0 text-xs text-fg-faint tabular-nums sm:block">
         {supporter.tipCount} tip{supporter.tipCount !== 1 ? "s" : ""}
       </span>
 
       {/* Amount */}
-      <span className="text-sm font-semibold text-accent shrink-0">
+      <span className="shrink-0 text-sm font-semibold text-accent tabular-nums">
         ${formatRawUsdc(supporter.totalAmountRaw, 2)}
       </span>
     </li>
