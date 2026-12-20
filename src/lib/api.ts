@@ -360,7 +360,8 @@ export interface ResolvedPage {
   tipUrl: string;
   qrSvgUrl: string;
   qrPngUrl: string;
-  recentTips: PublicTip[];
+  /** Not returned by every backend version; treat a missing list as empty. */
+  recentTips?: PublicTip[];
 }
 
 export const resolverApi = {

@@ -16,6 +16,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import TipPage, { generateMetadata } from "./page";
+import { resolverApi } from "@/lib/api";
 
 // The client build of React that vitest resolves has no cache(); a pass-through
 // is enough because the page only uses it to dedupe one request.
@@ -50,7 +51,11 @@ vi.mock("@/components/Header", () => ({ Header: () => <header /> }));
 vi.mock("@/components/TipForm", () => ({ TipForm: () => <div data-testid="tip-form" /> }));
 vi.mock("@/components/QRDownload", () => ({ QRDownload: () => <div /> }));
 vi.mock("@/components/SplitBreakdown", () => ({ SplitBreakdown: () => <div /> }));
-vi.mock("@/components/PublicSupportersFeed", () => ({ PublicSupportersFeed: () => <div /> }));
+vi.mock("@/components/PublicSupportersFeed", () => ({
+  PublicSupportersFeed: ({ tips }: { tips: unknown[] }) => (
+    <div data-testid="supporters-feed">{tips.length}</div>
+  ),
+}));
 vi.mock("@/components/Avatar", () => ({ Avatar: () => <div /> }));
 
 afterEach(cleanup);
@@ -70,6 +75,25 @@ describe("TipPage (/[slug])", () => {
       "href",
       "https://github.com/Novatip/novatip-docs/blob/main/SECURITY.md",
     );
+  });
+
+  it("renders an empty feed when the resolve response has no recentTips", async () => {
+    vi.mocked(resolverApi.resolve).mockResolvedValueOnce({
+      creator: {
+        jarId: "jar-1",
+        displayName: "Alice",
+        bio: null,
+        avatarUrl: null,
+        splits: [{ to: "GABC", bps: 10_000 }],
+      },
+      tipUrl: "https://novatip.example/@alice",
+      qrSvgUrl: "https://novatip.example/qr/alice.svg",
+      qrPngUrl: "https://novatip.example/qr/alice.png",
+    } as Awaited<ReturnType<typeof resolverApi.resolve>>);
+
+    render(await TipPage({ params: Promise.resolve({ slug: "alice" }) }));
+
+    expect(screen.getByTestId("supporters-feed")).toHaveTextContent("0");
   });
 });
 

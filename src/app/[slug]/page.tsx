@@ -100,7 +100,7 @@ export default async function TipPage({ params }: Props) {
     throw error;
   }
 
-  const { creator, qrPngUrl, recentTips } = data;
+  const { creator, qrPngUrl, recentTips = [] } = data;
   const displayName = creator.displayName ?? `@${slug}`;
 
   return (
