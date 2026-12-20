@@ -33,3 +33,21 @@ export function getExplorerUrl(address: string): string | null {
       return null;
   }
 }
+
+/**
+ * Build a stellar.expert URL for a contract on the configured network.
+ *
+ * @param contractId - Soroban contract id (C...) to link to
+ * @returns Full URL to the contract page on stellar.expert, or null when the
+ *          configured network is not served by the explorer (e.g. local)
+ */
+export function getContractExplorerUrl(contractId: string): string | null {
+  switch (config.stellar.network) {
+    case "mainnet":
+      return `https://stellar.expert/explorer/public/contract/${contractId}`;
+    case "testnet":
+      return `https://stellar.expert/explorer/testnet/contract/${contractId}`;
+    default:
+      return null;
+  }
+}

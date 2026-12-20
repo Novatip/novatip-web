@@ -12,6 +12,7 @@ import type { Metadata } from "next";
 import { ApiError, resolverApi, type ResolvedPage } from "@/lib/api";
 import { normalizeSlug } from "@/lib/slug";
 import { getTipUrl } from "@/lib/tipUrl";
+import { isWithinTipCeiling } from "@/lib/tipAmount";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { TipForm } from "@/components/TipForm";
@@ -24,6 +25,7 @@ import { Avatar } from "@/components/Avatar";
 interface Props {
   // Next 15 resolves route params asynchronously, so this is a Promise.
   params: Promise<{ slug: string }>;
+  searchParams?: Promise<{ amount?: string | string[] }>;
 }
 
 /** True for the one failure that means "nobody has claimed this slug". */
@@ -89,8 +91,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
-export default async function TipPage({ params }: Props) {
+/** A valid `?amount=` link parameter, or undefined so the form falls back. */
+function parseAmountParam(raw: string | string[] | undefined): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const amount = raw.trim();
+  return isWithinTipCeiling(amount) && Number(amount) > 0 ? amount : undefined;
+}
+
+export default async function TipPage({ params, searchParams }: Props) {
   const slug = normalizeSlug((await params).slug);
+  const initialAmount = parseAmountParam((await searchParams)?.amount);
 
   let data: ResolvedPage;
   try {
@@ -100,7 +110,7 @@ export default async function TipPage({ params }: Props) {
     throw error;
   }
 
-  const { creator, qrPngUrl, recentTips } = data;
+  const { creator, qrPngUrl, recentTips = [] } = data;
   const displayName = creator.displayName ?? `@${slug}`;
 
   return (
@@ -144,7 +154,12 @@ export default async function TipPage({ params }: Props) {
           </div>
 
           {/* Tip form — client component */}
-          <TipForm jarId={creator.jarId} slug={slug} splits={creator.splits} />
+          <TipForm
+            jarId={creator.jarId}
+            slug={slug}
+            splits={creator.splits}
+            initialAmount={initialAmount}
+          />
 
           {/* QR download */}
           <div className="mt-6 flex justify-center">

@@ -14,6 +14,7 @@ Next.js 15 frontend for Novatip.
 - [Screen-to-endpoint mapping](#screen-to-endpoint-mapping)
 - [Tip page URL shapes](#tip-page-url-shapes)
 - [Tip Flow](#tip-flow)
+- [Webhooks](#webhooks)
 - [Onboarding Flow](#onboarding-flow)
 - [Browser and wallet support](#browser-and-wallet-support)
 - [Browser storage keys](#browser-storage-keys)
@@ -474,6 +475,11 @@ component strips the leading `@` via `normalizeSlug` before resolving the
 creator — but `/alice` is the form the app generates for share links and QR
 codes.
 
+**Pre-filled amount.** Add `?amount=<USDC>` to open the page with that amount
+selected, e.g. `https://novatip.xyz/alice?amount=5`. The value must be a plain
+decimal above zero and within the custom tip ceiling; anything else is ignored
+and the page opens at the supporter's last amount or the default.
+
 **Relationship between slug and jar ID:**
 
 - **Slug** (`alice`) — the identifier stored in the backend database and used in
@@ -579,6 +585,87 @@ a candidate for its own issue.
   `confirm` (only the message box is disabled), and **Confirm** calls
   `handleTip`, which skips the balance, message-length and idle-form checks.
   Changing the amount while the confirmation is open therefore bypasses them.
+
+## Webhooks
+
+Every webhook delivery is a `POST` with a JSON body, signed with HMAC-SHA256
+using the webhook's secret (shown when the webhook is created or its secret is
+rotated on the Webhooks page).
+
+### Headers
+
+| Header | Value |
+|---|---|
+| `X-Novatip-Signature` | `sha256=<hex>`: the lowercase hex HMAC-SHA256 digest |
+| `X-Novatip-Timestamp` | Unix time in seconds when the delivery was signed |
+
+The signed material is the timestamp, a dot and the raw request body:
+`${timestamp}.${rawBody}`. Compute the digest over the body exactly as
+received, before parsing it as JSON.
+
+### Payloads
+
+`tip.received`, sent for each tip:
+
+| Field | Type | Notes |
+|---|---|---|
+| `event` | string | Always `"tip.received"` |
+| `jarId` | string | On-chain jar id, e.g. `@alice` |
+| `from` | string | Supporter's Stellar address |
+| `amount` | string | Human-readable USDC, e.g. `"2.50"` |
+| `amountRaw` | string | Amount in stroops |
+| `message` | string | Supporter's message, may be empty |
+| `ledger` | number | Ledger the tip landed in |
+| `timestamp` | string | Time of the tip |
+| `txHash` | string | Transaction hash |
+
+`webhook.test`, sent by the Test button. It carries no tip data:
+
+| Field | Type | Notes |
+|---|---|---|
+| `event` | string | Always `"webhook.test"` |
+| `test` | boolean | Always `true` |
+| `webhookId` | string | Id of the webhook that was pinged |
+| `timestamp` | string | ISO 8601 time the ping was created |
+
+### Verifying a delivery in Node
+
+This matches the backend's signing in `webhooks.service.ts`
+(`` createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex") ``).
+
+```js
+import { createHmac, timingSafeEqual } from "node:crypto";
+import express from "express";
+
+const app = express();
+const SECRET = process.env.NOVATIP_WEBHOOK_SECRET;
+const MAX_AGE_SECONDS = 300;
+
+app.post("/novatip", express.raw({ type: "application/json" }), (req, res) => {
+  const timestamp = req.get("X-Novatip-Timestamp") ?? "";
+  const signature = req.get("X-Novatip-Signature") ?? "";
+  const body = req.body.toString("utf8");
+
+  const expected =
+    "sha256=" + createHmac("sha256", SECRET).update(`${timestamp}.${body}`).digest("hex");
+  const a = Buffer.from(signature);
+  const b = Buffer.from(expected);
+  const fresh = Math.abs(Date.now() / 1000 - Number(timestamp)) <= MAX_AGE_SECONDS;
+
+  if (!fresh || a.length !== b.length || !timingSafeEqual(a, b)) {
+    return res.status(401).end();
+  }
+
+  const payload = JSON.parse(body);
+  if (payload.event === "tip.received") {
+    // record the tip
+  }
+  res.status(204).end();
+});
+```
+
+Reject old timestamps to stop replays, and compare with `timingSafeEqual`
+rather than `===` so the check does not leak timing information.
 
 ## Onboarding Flow
 

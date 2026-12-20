@@ -11,7 +11,7 @@
  */
 
 import { describe, it, expect, vi } from "vitest";
-import { getExplorerUrl } from "./explorer";
+import { getContractExplorerUrl, getExplorerUrl } from "./explorer";
 
 const SAMPLE_ADDRESS = "GBOUUKWI3SUIIL75NEZMVYLYU77SIXNN2RNYMNJOJX6WXOICMMAKKKB4";
 
@@ -46,5 +46,28 @@ describe("getExplorerUrl", () => {
   it("returns null when network is local (no explorer page exists)", () => {
     mockConfig.stellar.network = "local";
     expect(getExplorerUrl(SAMPLE_ADDRESS)).toBeNull();
+  });
+});
+
+describe("getContractExplorerUrl", () => {
+  const CONTRACT_ID = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
+
+  it("builds a testnet contract URL when network is testnet", () => {
+    mockConfig.stellar.network = "testnet";
+    expect(getContractExplorerUrl(CONTRACT_ID)).toBe(
+      `https://stellar.expert/explorer/testnet/contract/${CONTRACT_ID}`,
+    );
+  });
+
+  it("builds a public contract URL when network is mainnet", () => {
+    mockConfig.stellar.network = "mainnet";
+    expect(getContractExplorerUrl(CONTRACT_ID)).toBe(
+      `https://stellar.expert/explorer/public/contract/${CONTRACT_ID}`,
+    );
+  });
+
+  it("returns null when network is local", () => {
+    mockConfig.stellar.network = "local";
+    expect(getContractExplorerUrl(CONTRACT_ID)).toBeNull();
   });
 });
