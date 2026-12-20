@@ -94,3 +94,4 @@ export function useDialogFocusTrap({
     };
   }, [isOpen, onClose, containerRef, initialFocusRef, returnFocusRef]);
 }
+
