@@ -474,6 +474,11 @@ component strips the leading `@` via `normalizeSlug` before resolving the
 creator — but `/alice` is the form the app generates for share links and QR
 codes.
 
+**Pre-filled amount.** Add `?amount=<USDC>` to open the page with that amount
+selected, e.g. `https://novatip.xyz/alice?amount=5`. The value must be a plain
+decimal above zero and within the custom tip ceiling; anything else is ignored
+and the page opens at the supporter's last amount or the default.
+
 **Relationship between slug and jar ID:**
 
 - **Slug** (`alice`) — the identifier stored in the backend database and used in

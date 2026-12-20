@@ -40,14 +40,16 @@ interface TipFormProps {
   slug: string;
   /** Collaborator splits for this jar, used to warn when the tip is too small. */
   splits?: Split[];
+  /** Amount from a `?amount=` link; wins over the remembered amount. */
+  initialAmount?: string;
 }
 
 type FormStep = "input" | "confirm" | "signing" | "success" | "error";
 
-export function TipForm({ jarId, slug, splits = [] }: TipFormProps) {
+export function TipForm({ jarId, slug, splits = [], initialAmount }: TipFormProps) {
   const { publicKey, isConnected } = useWallet();
 
-  const [amount, setAmount] = useState(DEFAULT_TIP_AMOUNT);
+  const [amount, setAmount] = useState(initialAmount ?? DEFAULT_TIP_AMOUNT);
   const messageId = useId();
   const [message, setMessage] = useState("");
   const [step, setStep] = useState<FormStep>("input");
@@ -82,8 +84,8 @@ export function TipForm({ jarId, slug, splits = [] }: TipFormProps) {
   // useState, so the server-rendered markup (which has no access to
   // localStorage) matches the client's first paint and only then updates.
   useEffect(() => {
-    setAmount(getLastTipAmount());
-  }, []);
+    setAmount(initialAmount ?? getLastTipAmount());
+  }, [initialAmount]);
 
   // ── Validation ─────────────────────────────────────────────────────────────
   const stroops = (() => {

@@ -48,7 +48,11 @@ vi.mock("@/lib/api", () => ({
 }));
 
 vi.mock("@/components/Header", () => ({ Header: () => <header /> }));
-vi.mock("@/components/TipForm", () => ({ TipForm: () => <div data-testid="tip-form" /> }));
+vi.mock("@/components/TipForm", () => ({
+  TipForm: ({ initialAmount }: { initialAmount?: string }) => (
+    <div data-testid="tip-form">{initialAmount ?? "none"}</div>
+  ),
+}));
 vi.mock("@/components/QRDownload", () => ({ QRDownload: () => <div /> }));
 vi.mock("@/components/SplitBreakdown", () => ({ SplitBreakdown: () => <div /> }));
 vi.mock("@/components/PublicSupportersFeed", () => ({
@@ -94,6 +98,31 @@ describe("TipPage (/[slug])", () => {
     render(await TipPage({ params: Promise.resolve({ slug: "alice" }) }));
 
     expect(screen.getByTestId("supporters-feed")).toHaveTextContent("0");
+  });
+});
+
+describe("TipPage amount link parameter", () => {
+  const renderWithAmount = async (amount: string) =>
+    render(
+      await TipPage({
+        params: Promise.resolve({ slug: "alice" }),
+        searchParams: Promise.resolve({ amount }),
+      }),
+    );
+
+  it("pre-fills a preset amount", async () => {
+    await renderWithAmount("5");
+    expect(screen.getByTestId("tip-form")).toHaveTextContent("5");
+  });
+
+  it("pre-fills a custom amount", async () => {
+    await renderWithAmount("7.25");
+    expect(screen.getByTestId("tip-form")).toHaveTextContent("7.25");
+  });
+
+  it.each(["abc", "-5", "0", "1e3", "100000"])("ignores the invalid amount %s", async (amount) => {
+    await renderWithAmount(amount);
+    expect(screen.getByTestId("tip-form")).toHaveTextContent("none");
   });
 });
 
