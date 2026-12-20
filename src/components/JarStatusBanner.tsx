@@ -19,6 +19,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { readJar } from "@/lib/jar";
+import { config } from "@/lib/config";
+import { getContractExplorerUrl } from "@/lib/explorer";
 
 type JarStatus = "checking" | "registered" | "missing" | "unknown";
 
@@ -49,10 +51,21 @@ export function JarStatusBanner({ jarId }: JarStatusBannerProps) {
   if (status === "checking" || status === "unknown") return null;
 
   if (status === "registered") {
+    const contractUrl = getContractExplorerUrl(config.stellar.tipSplitterContractId);
     return (
       <p className="flex items-center gap-1.5 text-xs text-fg-faint">
         <span className="h-1.5 w-1.5 rounded-full bg-success shrink-0" aria-hidden="true" />
         Jar registered on-chain
+        {contractUrl && (
+          <a
+            href={contractUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-accent hover:text-accent-strong"
+          >
+            View contract
+          </a>
+        )}
       </p>
     );
   }
