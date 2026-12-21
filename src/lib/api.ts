@@ -164,6 +164,35 @@ async function fetchOnce(
   }
 }
 
+/**
+ * Pick a message for a failed response. Prefers `error.message`, then the first
+ * `formErrors` or `fieldErrors` entry (the validation shape), then a generic
+ * sentence with the status code, so the result is never empty.
+ */
+function errorMessageFrom(
+  err: Record<string, unknown> | undefined,
+  status: number,
+  statusText: string,
+): string {
+  const first = (list: unknown): string | undefined =>
+    Array.isArray(list) ? list.find((m): m is string => typeof m === "string" && !!m) : undefined;
+
+  const message = err?.["message"];
+  if (typeof message === "string" && message) return message;
+
+  const fieldErrors = err?.["fieldErrors"];
+  const fieldMessage =
+    fieldErrors && typeof fieldErrors === "object"
+      ? Object.values(fieldErrors).map(first).find(Boolean)
+      : undefined;
+
+  return (
+    first(err?.["formErrors"]) ??
+    fieldMessage ??
+    (statusText || `The request failed (status ${status}). Please try again.`)
+  );
+}
+
 async function request<T>(path: string, init: RequestOptions = {}, jwt?: string): Promise<T> {
   const headers: Record<string, string> = {
     ...(init.body ? { "Content-Type": "application/json" } : {}),
@@ -207,7 +236,7 @@ async function request<T>(path: string, init: RequestOptions = {}, jwt?: string)
     throw new ApiError(
       res.status,
       (err?.["code"] as string) ?? "UNKNOWN",
-      (err?.["message"] as string) ?? res.statusText,
+      errorMessageFrom(err, res.status, res.statusText),
     );
   }
 

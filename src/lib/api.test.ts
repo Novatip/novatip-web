@@ -81,6 +81,32 @@ describe("request() error handling", () => {
     });
   });
 
+  it("uses the first fieldErrors entry from a validation body", async () => {
+    fetchSpy.mockResolvedValueOnce(
+      makeFetchResponse(400, { error: { formErrors: [], fieldErrors: { slug: ["Slug is taken"] } } }, ""),
+    );
+
+    await expect(authApi.challenge("G_FAKE")).rejects.toMatchObject({ message: "Slug is taken" });
+  });
+
+  it("uses the first formErrors entry from a validation body", async () => {
+    fetchSpy.mockResolvedValueOnce(
+      makeFetchResponse(400, { error: { formErrors: ["Invalid request"], fieldErrors: {} } }, ""),
+    );
+
+    await expect(authApi.challenge("G_FAKE")).rejects.toMatchObject({
+      message: "Invalid request",
+    });
+  });
+
+  it("never returns an empty message for an empty body", async () => {
+    fetchSpy.mockResolvedValueOnce(makeFetchResponse(422, {}, ""));
+
+    await expect(authApi.challenge("G_FAKE")).rejects.toMatchObject({
+      message: expect.stringContaining("422"),
+    });
+  });
+
   it("falls back to UNKNOWN when JSON parsing fails", async () => {
     fetchSpy.mockResolvedValueOnce({
       ok: false,
