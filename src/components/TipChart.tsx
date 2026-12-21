@@ -18,6 +18,7 @@ import { ApiError, getErrorMessage, analyticsApi } from "@/lib/api";
 import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
 import { cn } from "@/lib/utils";
 import { parseRawAmount, formatRawUsdc } from "@/lib/rawAmount";
+import { formatUsdc } from "@novatip/sdk";
 import {
   getChartWindow,
   getChartMode,
@@ -381,7 +382,7 @@ export function TipChart({ jwt }: TipChartProps) {
             </div>
             <div>
               <span className="text-fg-faint text-xs uppercase tracking-wider">Earned</span>
-              <p className="font-semibold text-fg">${totalAmount !== 0n ? (Number(totalAmount) / 10_000_000).toFixed(2) : "0.00"}</p>
+              <p className="font-semibold text-fg">${formatUsdc(totalAmount, 2)}</p>
             </div>
             <div>
               <span className="text-fg-faint text-xs uppercase tracking-wider">Active days</span>
