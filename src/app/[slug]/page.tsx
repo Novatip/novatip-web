@@ -11,7 +11,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ApiError, resolverApi, type ResolvedPage } from "@/lib/api";
 import { normalizeSlug } from "@/lib/slug";
-import { getTipUrl } from "@/lib/tipUrl";
+import { getQrPngUrl, getTipUrl } from "@/lib/tipUrl";
 import { isWithinTipCeiling } from "@/lib/tipAmount";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
@@ -110,7 +110,7 @@ export default async function TipPage({ params, searchParams }: Props) {
     throw error;
   }
 
-  const { creator, qrPngUrl, recentTips = [] } = data;
+  const { creator, recentTips = [] } = data;
   const displayName = creator.displayName ?? `@${slug}`;
 
   return (
@@ -163,7 +163,7 @@ export default async function TipPage({ params, searchParams }: Props) {
 
           {/* QR download */}
           <div className="mt-6 flex justify-center">
-            <QRDownload slug={slug} pngUrl={qrPngUrl} />
+            <QRDownload slug={slug} pngUrl={getQrPngUrl(slug)} />
           </div>
 
           {/* Social proof — recent tips */}

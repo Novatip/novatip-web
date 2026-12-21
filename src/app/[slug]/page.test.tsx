@@ -17,6 +17,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import TipPage, { generateMetadata } from "./page";
 import { resolverApi } from "@/lib/api";
+import { getQrPngUrl } from "@/lib/tipUrl";
 
 // The client build of React that vitest resolves has no cache(); a pass-through
 // is enough because the page only uses it to dedupe one request.
@@ -53,7 +54,9 @@ vi.mock("@/components/TipForm", () => ({
     <div data-testid="tip-form">{initialAmount ?? "none"}</div>
   ),
 }));
-vi.mock("@/components/QRDownload", () => ({ QRDownload: () => <div /> }));
+vi.mock("@/components/QRDownload", () => ({
+  QRDownload: ({ pngUrl }: { pngUrl: string }) => <div data-testid="qr-download">{pngUrl}</div>,
+}));
 vi.mock("@/components/SplitBreakdown", () => ({ SplitBreakdown: () => <div /> }));
 vi.mock("@/components/PublicSupportersFeed", () => ({
   PublicSupportersFeed: ({ tips }: { tips: unknown[] }) => (
@@ -98,6 +101,12 @@ describe("TipPage (/[slug])", () => {
     render(await TipPage({ params: Promise.resolve({ slug: "alice" }) }));
 
     expect(screen.getByTestId("supporters-feed")).toHaveTextContent("0");
+  });
+
+  it("passes QRDownload a URL built from the API origin, not the resolve response", async () => {
+    render(await TipPage({ params: Promise.resolve({ slug: "alice" }) }));
+
+    expect(screen.getByTestId("qr-download")).toHaveTextContent(getQrPngUrl("alice"));
   });
 });
 
