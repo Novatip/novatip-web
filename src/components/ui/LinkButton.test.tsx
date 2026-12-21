@@ -69,7 +69,7 @@ describe("LinkButton", () => {
     render(<LinkButton href="/">Default</LinkButton>);
 
     const link = screen.getByRole("link");
-    expect(link).toHaveClass("bg-brand-500");
+    expect(link).toHaveClass("bg-brand-700");
     expect(link).toHaveClass("text-white");
   });
 
@@ -81,7 +81,7 @@ describe("LinkButton", () => {
     );
 
     const link = screen.getByRole("link");
-    expect(link).toHaveClass("bg-brand-500");
+    expect(link).toHaveClass("bg-brand-700");
   });
 
   it("applies secondary variant", () => {
@@ -180,7 +180,7 @@ describe("LinkButton", () => {
 
     const link = screen.getByRole("link");
     expect(link).toHaveClass("custom-class");
-    expect(link).toHaveClass("bg-brand-500");
+    expect(link).toHaveClass("bg-brand-700");
     expect(link).toHaveClass("px-5");
   });
 
