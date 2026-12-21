@@ -177,3 +177,16 @@ describe("QRDownload – recovering from a failure", () => {
     expect(screen.getByRole("button", { name: "Copy tip URL" })).toHaveTextContent("Copied!");
   });
 });
+
+describe("QRDownload – printed link", () => {
+  it("lets the URL wrap in print and keeps it truncated on screen", () => {
+    render(<QRDownload slug={SLUG} pngUrl={PNG_URL} />);
+
+    expect(screen.getByText(expectedTipUrl())).toHaveClass(
+      "truncate",
+      "print:whitespace-normal",
+      "print:break-all",
+      "print:overflow-visible",
+    );
+  });
+});
