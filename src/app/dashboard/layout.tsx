@@ -196,13 +196,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (!isConnected) {
     return (
-      <div className="relative min-h-screen flex flex-col items-center justify-center gap-6 px-4">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="relative min-h-screen flex flex-col items-center justify-center gap-6 px-4 outline-none"
+      >
         <div className="absolute top-4 right-4">
           <ThemeToggle />
         </div>
-        <p className="text-fg-subtle text-sm">Connect your wallet to access the dashboard</p>
+        <h1 className="text-fg-subtle text-sm">Connect your wallet to access the dashboard</h1>
         <WalletConnectButton size="lg" />
-      </div>
+      </main>
     );
   }
 
@@ -214,10 +218,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // with no session leaves every page on its loading skeleton forever.
   if (!jwt) {
     return (
-      <div className="relative min-h-screen flex flex-col items-center justify-center gap-6 px-4">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="relative min-h-screen flex flex-col items-center justify-center gap-6 px-4 outline-none"
+      >
         <div className="absolute top-4 right-4">
           <ThemeToggle />
         </div>
+        <h1 className="text-xl font-bold text-fg">Dashboard access</h1>
         {isSigningIn ? (
           <div role="status" className="flex flex-col items-center gap-3">
             <div
@@ -240,7 +249,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <div className="absolute bottom-4 left-1/2 -translate-x-1/2">
           <WalletConnectButton size="sm" hideSignIn />
         </div>
-      </div>
+      </main>
     );
   }
 
