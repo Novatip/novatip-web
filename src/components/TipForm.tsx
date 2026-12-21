@@ -317,23 +317,19 @@ export function TipForm({ jarId, slug, splits = [], initialAmount }: TipFormProp
               disabled={step !== "error" && !canSubmit}
               loading={step === "signing"}
               onClick={step === "error" ? handleRetry : handleCtaClick}
-              aria-label={
-                !hasRecipients
-                  ? "Jar not configured"
-                  : step === "signing"
-                    ? "Sending tip…"
-                    : step === "error"
-                      ? "Retry"
-                    : `Send $${amount} USDC tip`
-              }
             >
-              {!hasRecipients
-                ? "Jar not configured"
-                : step === "signing"
-                  ? "Waiting for signature…"
-                  : step === "error"
-                    ? "Retry"
-                    : `Send $${amountValid ? amount : "—"} USDC tip 💸`}
+              {!hasRecipients ? (
+                "Jar not configured"
+              ) : step === "signing" ? (
+                "Waiting for signature…"
+              ) : step === "error" ? (
+                "Retry"
+              ) : (
+                <>
+                  {`Send $${amountValid ? amount : "—"} USDC tip `}
+                  <span aria-hidden="true">💸</span>
+                </>
+              )}
             </Button>
           )
         ) : (
