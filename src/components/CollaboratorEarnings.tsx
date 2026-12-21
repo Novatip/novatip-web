@@ -17,8 +17,10 @@ import { CopyAddressButton } from "@/components/CopyAddressButton";
 import { cn } from "@/lib/utils";
 
 interface Collaborator {
-  address: string;
-  totalAmountRaw: string;
+  to: string;
+  bps: number;
+  sharePercent: number;
+  totalEarnedRaw: string;
 }
 
 interface CollaboratorEarningsProps {
@@ -71,7 +73,7 @@ export function CollaboratorEarnings({ jwt }: CollaboratorEarningsProps) {
       {!loading && collaborators.length > 0 && (
         <ul className="space-y-2" aria-label="Collaborator earnings">
           {collaborators.map((c) => (
-            <CollaboratorRow key={c.address} collaborator={c} />
+            <CollaboratorRow key={c.to} collaborator={c} />
           ))}
         </ul>
       )}
@@ -92,14 +94,14 @@ function CollaboratorRow({ collaborator }: { collaborator: Collaborator }) {
       {/* Address + copy control */}
       <span className="flex-1 min-w-0 flex items-center gap-1.5">
         <span className="font-mono text-sm text-fg-muted truncate">
-          {shortenAddress(collaborator.address)}
+          {shortenAddress(collaborator.to)}
         </span>
-        <CopyAddressButton address={collaborator.address} />
+        <CopyAddressButton address={collaborator.to} />
       </span>
 
       {/* Amount */}
       <span className="text-sm font-semibold text-accent shrink-0">
-        ${formatRawUsdc(collaborator.totalAmountRaw, 2)}
+        ${formatRawUsdc(collaborator.totalEarnedRaw, 2)}
       </span>
     </li>
   );

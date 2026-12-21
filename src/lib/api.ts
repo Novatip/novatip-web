@@ -435,8 +435,10 @@ export const analyticsApi = {
   collaborators: (jwt: string, options?: RequestOptions) =>
     request<{
       collaborators: Array<{
-        address: string;
-        totalAmountRaw: string;
+        to: string;
+        bps: number;
+        sharePercent: number;
+        totalEarnedRaw: string;
       }>;
     }>("/analytics/collaborators", options, jwt),
 };
