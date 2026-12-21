@@ -21,6 +21,7 @@
 import { ImageResponse } from "next/og";
 import { resolverApi } from "@/lib/api";
 import { config } from "@/lib/config";
+import { normalizeSlug } from "@/lib/slug";
 import { truncateText } from "@/lib/truncate";
 
 export const runtime = "edge";
@@ -37,7 +38,7 @@ interface Props {
 }
 
 export default async function OgImage({ params }: Props) {
-  const slug = decodeURIComponent((await params).slug).replace(/^@/, "");
+  const slug = normalizeSlug((await params).slug);
 
   const siteHost = new URL(config.siteUrl).host;
   let displayName = `@${slug}`;
