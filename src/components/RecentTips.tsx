@@ -187,6 +187,7 @@ export function RecentTips({ jwt, limit = 20 }: RecentTipsProps) {
   } = useAbortableRequest<IndexedTip[]>([]);
   const [pendingTips, setPendingTips] = useState<PendingTip[]>([]);
   const [intervalMs, setIntervalMs] = useState(NORMAL_INTERVAL);
+  const [hasLoaded, setHasLoaded] = useState(false);
 
   const fastUntilRef = useRef<number | null>(null);
   const previousIndexedIdsRef = useRef<Set<string> | null>(null);
@@ -197,6 +198,7 @@ export function RecentTips({ jwt, limit = 20 }: RecentTipsProps) {
       analyticsApi.recent(jwt, limit, { signal }).then((r) => {
         const fresh: IndexedTip[] = r.tips.map((t) => ({ kind: "indexed" as const, ...t }));
 
+        setHasLoaded(true);
         setPendingTips((prev) => partitionPendingTips(fresh, prev));
 
         if (previousIndexedIdsRef.current !== null) {
@@ -246,6 +248,8 @@ export function RecentTips({ jwt, limit = 20 }: RecentTipsProps) {
   }, [fetchTips]);
 
   const feed: FeedEntry[] = mergeWithPending(indexedTips, pendingTips);
+  // Later polls keep the current rows; only the first load shows the skeleton.
+  const showSkeleton = loading && !hasLoaded;
 
   return (
     <Card>
@@ -266,7 +270,7 @@ export function RecentTips({ jwt, limit = 20 }: RecentTipsProps) {
         {announcement}
       </div>
 
-      {loading && (
+      {showSkeleton && (
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
             <div key={i} className="flex items-start gap-3 animate-pulse">
@@ -287,13 +291,13 @@ export function RecentTips({ jwt, limit = 20 }: RecentTipsProps) {
         </p>
       )}
 
-      {!loading && feed.length === 0 && (
+      {!showSkeleton && feed.length === 0 && (
         <p className="text-sm text-fg-faint py-4 text-center">
           No tips yet — share your link to get started!
         </p>
       )}
 
-      {!loading && feed.length > 0 && (
+      {!showSkeleton && feed.length > 0 && (
         <ul className="space-y-3" aria-label="Recent tips feed">
           {feed.map((entry) =>
             entry.kind === "pending" ? (
