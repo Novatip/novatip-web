@@ -345,3 +345,23 @@ describe("SplitsManager – split equally", () => {
     expect(screen.getByText(/10,000 \/ 10,000 bps/)).toBeInTheDocument();
   });
 });
+
+// ── Pasted addresses ──────────────────────────────────────────────────────────
+
+describe("SplitsManager – padded address", () => {
+  it("accepts a pasted address with spaces and saves it trimmed", async () => {
+    const { saveSpy } = setup([]);
+    const input = screen.getByRole("textbox", { name: /recipient 1 address/i });
+
+    await userEvent.click(input);
+    await userEvent.paste(`  ${VALID_ADDR_1}  `);
+
+    expect(input).toHaveValue(VALID_ADDR_1);
+    expect(screen.queryByText("Invalid Stellar address")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /save collaborator splits/i }));
+    await waitFor(() => {
+      expect(saveSpy).toHaveBeenCalledWith([{ to: VALID_ADDR_1, bps: 10_000 }]);
+    });
+  });
+});

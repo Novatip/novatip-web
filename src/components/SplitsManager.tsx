@@ -113,7 +113,9 @@ export function SplitsManager({
   function updateRow(index: number, field: keyof Split, value: string) {
     setSuccess(false);
     setConfirmingMissingWallet(false);
-    setRows((prev) => prev.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
+    // Pasted addresses often carry stray spaces, which would fail validation.
+    const next = field === "to" ? value.trim() : value;
+    setRows((prev) => prev.map((row, i) => (i === index ? { ...row, [field]: next } : row)));
   }
 
   function addRow() {
