@@ -37,8 +37,8 @@
     /* Accent + status — deepened so they stay readable on light surfaces. */
     --color-accent: 2 132 199; /* brand-600  */
     --color-accent-strong: 3 105 161; /* brand-700  */
-    --color-success: 22 163 74; /* green-600  */
-    --color-warning: 202 138 4; /* yellow-600 */
+    --color-success: 21 128 61; /* green-700  */
+    --color-warning: 180 83 9; /* amber-700  */
     --color-danger: 220 38 38; /* red-600    */
 
     /* USDC badge — brand blue (#2775ca) on light. */
