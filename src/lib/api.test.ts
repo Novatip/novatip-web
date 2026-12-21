@@ -325,13 +325,23 @@ describe("request() retry", () => {
   });
 
   it("gives up after one retry when the network fails twice", async () => {
-    const second = networkError();
-    fetchMock.mockRejectedValueOnce(networkError()).mockRejectedValueOnce(second);
+    fetchMock.mockRejectedValueOnce(networkError()).mockRejectedValueOnce(networkError());
 
     const outcome = await settle(creatorApi.getBySlug("alice"));
 
-    expect(outcome).toEqual({ error: second });
+    expect(outcome).toMatchObject({ error: { code: "NETWORK" } });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("turns a rejected fetch into a readable NETWORK ApiError", async () => {
+    fetchMock.mockRejectedValue(networkError());
+
+    const outcome = (await settle(creatorApi.getBySlug("alice"))) as { error: ApiError };
+
+    expect(outcome.error).toBeInstanceOf(ApiError);
+    expect(outcome.error.code).toBe("NETWORK");
+    expect(outcome.error.message).toMatch(/internet connection/i);
+    expect(outcome.error.message).not.toMatch(/failed to fetch/i);
   });
 
   it("gives up after one retry when the backend answers 503 twice", async () => {
@@ -390,12 +400,11 @@ describe("request() retry", () => {
   // ── Requests that carry a body ──────────────────────────────────────────────
 
   it("never retries a POST after a network failure", async () => {
-    const failure = networkError();
-    fetchMock.mockRejectedValue(failure);
+    fetchMock.mockRejectedValue(networkError());
 
     const outcome = await settle(creatorApi.claim("jwt", { slug: "alice", jarId: "jar-1" }));
 
-    expect(outcome).toEqual({ error: failure });
+    expect(outcome).toMatchObject({ error: { code: "NETWORK" } });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -409,12 +418,11 @@ describe("request() retry", () => {
   });
 
   it("never retries a PATCH after a network failure", async () => {
-    const failure = networkError();
-    fetchMock.mockRejectedValue(failure);
+    fetchMock.mockRejectedValue(networkError());
 
     const outcome = await settle(creatorApi.updateProfile("jwt", { bio: "hi" }));
 
-    expect(outcome).toEqual({ error: failure });
+    expect(outcome).toMatchObject({ error: { code: "NETWORK" } });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 

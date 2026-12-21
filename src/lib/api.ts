@@ -160,7 +160,11 @@ async function fetchOnce(
     // A failure that is about to be retried is not yet news about the
     // backend's health; only the final outcome is reported.
     if (!willRetry) emitConnectionFailure();
-    throw err;
+    throw new ApiError(
+      0,
+      "NETWORK",
+      "Could not reach the server. Check your internet connection and try again.",
+    );
   }
 }
 
@@ -179,9 +183,9 @@ async function request<T>(path: string, init: RequestOptions = {}, jwt?: string)
   try {
     res = await fetchOnce(path, init, headers, canRetry);
   } catch (err: unknown) {
-    // An ApiError here is a timeout or an abort: neither is retried. Anything
-    // else is a network failure, which is what a sleeping backend looks like.
-    if (!canRetry || err instanceof ApiError) throw err;
+    // An ApiError here is a timeout or an abort: neither is retried. A NETWORK
+    // error is a failed fetch, which is what a sleeping backend looks like.
+    if (!canRetry || (err instanceof ApiError && err.code !== "NETWORK")) throw err;
     await waitBeforeRetry(init.signal);
     retried = true;
     res = await fetchOnce(path, init, headers, false);
