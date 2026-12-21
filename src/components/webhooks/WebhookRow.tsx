@@ -17,6 +17,12 @@ interface WebhookRowProps {
   disabled: boolean;
 }
 
+const MAX_RESPONSE_LENGTH = 200;
+
+function truncate(text: string): string {
+  return text.length > MAX_RESPONSE_LENGTH ? `${text.slice(0, MAX_RESPONSE_LENGTH)}…` : text;
+}
+
 export function WebhookRow({
   webhook,
   jwt,
@@ -187,7 +193,7 @@ export function WebhookRow({
               ) : (
                 <ul className="space-y-2">
                   {deliveries.map((d) => (
-                    <li key={d.id} className="flex items-center gap-3 text-xs">
+                    <li key={d.id} className="flex flex-wrap items-center gap-3 text-xs">
                       <Badge
                         variant={d.status >= 200 && d.status < 300 ? "success" : "error"}
                         className="shrink-0"
@@ -202,6 +208,12 @@ export function WebhookRow({
                       </TimeAgo>
                       {d.attempt > 1 && (
                         <span className="text-fg-faint text-xs">(attempt {d.attempt})</span>
+                      )}
+                      {/* Rendered as a text node, so it is never parsed as HTML. */}
+                      {d.success === false && d.response && (
+                        <p className="w-full break-all font-mono text-fg-subtle">
+                          {truncate(d.response)}
+                        </p>
                       )}
                     </li>
                   ))}
