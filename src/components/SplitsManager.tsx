@@ -110,19 +110,26 @@ export function SplitsManager({
     !!connectedAddress &&
     !rows.some((r) => normalizeAddress(r.to) === normalizeAddress(connectedAddress));
 
-  function updateRow(index: number, field: keyof Split, value: string) {
+  // Any change to the rows makes the last save result out of date.
+  function clearSaveStatus() {
     setSuccess(false);
+    setError(null);
+  }
+
+  function updateRow(index: number, field: keyof Split, value: string) {
+    clearSaveStatus();
     setConfirmingMissingWallet(false);
     setRows((prev) => prev.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
   }
 
   function addRow() {
+    clearSaveStatus();
     setConfirmingMissingWallet(false);
     setRows((prev) => [...prev, { id: crypto.randomUUID(), to: "", bps: "" }]);
   }
 
   function splitEvenly() {
-    setSuccess(false);
+    clearSaveStatus();
     setConfirmingMissingWallet(false);
     const shares = splitEqually(rows.length);
     setRows((prev) => prev.map((row, i) => ({ ...row, bps: String(shares[i]) })));
@@ -130,6 +137,7 @@ export function SplitsManager({
 
   function removeRow(index: number) {
     if (rows.length === 1) return;
+    clearSaveStatus();
     setConfirmingMissingWallet(false);
     setRows((prev) => prev.filter((_, i) => i !== index));
   }
