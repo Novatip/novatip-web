@@ -296,7 +296,7 @@ export function RecentTips({ jwt, limit = 20 }: RecentTipsProps) {
         </p>
       )}
 
-      {!loading && feed.length === 0 && (
+      {!loading && !error && feed.length === 0 && (
         <p className="text-sm text-fg-faint py-4 text-center">
           No tips yet — share your link to get started!
         </p>
