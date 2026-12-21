@@ -28,7 +28,7 @@ import {
   type ChartWindow,
   type ChartMode,
 } from "@/lib/tipChartPrefs";
-import { formatNumber } from "@/lib/format";
+import { formatMonthDay, formatNumber } from "@/lib/format";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -43,22 +43,7 @@ type Mode = "count" | "amount";
 
 /** Format "YYYY-MM-DD" → short month + day, e.g. "Jun 3" */
 function fmtDate(iso: string): string {
-  const [, m, d] = iso.split("-");
-  const months = [
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec",
-  ];
-  return `${months[Number(m) - 1]} ${Number(d)}`;
+  return formatMonthDay(new Date(`${iso}T00:00:00Z`));
 }
 
 /**
