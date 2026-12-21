@@ -238,7 +238,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
         )}
         <div className="absolute bottom-4 left-1/2 -translate-x-1/2">
-          <WalletConnectButton size="sm" />
+          <WalletConnectButton size="sm" hideSignIn />
         </div>
       </div>
     );

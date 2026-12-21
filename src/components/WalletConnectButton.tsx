@@ -16,6 +16,8 @@ import { shortenAddress } from "@novatip/sdk";
 interface WalletConnectButtonProps {
   size?: "sm" | "md" | "lg";
   className?: string;
+  /** Hide the retry button and error, for screens that already show their own. */
+  hideSignIn?: boolean;
 }
 
 const FREIGHTER_INSTALL_URL = "https://freighter.app";
@@ -126,6 +128,7 @@ function ConnectionError({
 export function WalletConnectButton({
   size = "md",
   className,
+  hideSignIn = false,
 }: WalletConnectButtonProps) {
   const {
     publicKey,
@@ -144,7 +147,7 @@ export function WalletConnectButton({
       <div className="flex flex-col items-end gap-1">
         <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
           <AddressChip publicKey={publicKey} />
-          {(error || isSigningIn) && (
+          {!hideSignIn && (error || isSigningIn) && (
             <Button
               variant="secondary"
               size="sm"
@@ -169,7 +172,7 @@ export function WalletConnectButton({
             <span className="hidden sm:inline">Disconnect</span>
           </Button>
         </div>
-        {error && (
+        {!hideSignIn && error && (
           <ConnectionError
             error={error}
             errorCode={errorCode}
