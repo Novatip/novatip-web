@@ -470,9 +470,11 @@ export const notificationsApi = {
 
 export interface WebhookDelivery {
   id: string;
-  status: number;
-  attempt: number;
-  createdAt: string;
+  /** `null` when the request never got an answer. */
+  statusCode: number | null;
+  success: boolean;
+  response: string | null;
+  attemptedAt: string;
 }
 
 export const webhookApi = {

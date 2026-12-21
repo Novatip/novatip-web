@@ -426,15 +426,24 @@ describe("WebhooksPage – Deliveries list flow", () => {
       deliveries: [
         {
           id: "delivery-1",
-          status: 200,
-          createdAt: new Date().toISOString(),
-          attempt: 1,
+          statusCode: 200,
+          success: true,
+          response: "ok",
+          attemptedAt: new Date().toISOString(),
         },
         {
           id: "delivery-2",
-          status: 500,
-          createdAt: new Date(Date.now() - 3600000).toISOString(),
-          attempt: 2,
+          statusCode: 500,
+          success: false,
+          response: "error",
+          attemptedAt: new Date(Date.now() - 3600000).toISOString(),
+        },
+        {
+          id: "delivery-3",
+          statusCode: null,
+          success: false,
+          response: null,
+          attemptedAt: new Date(Date.now() - 7200000).toISOString(),
         },
       ],
     });
@@ -453,7 +462,7 @@ describe("WebhooksPage – Deliveries list flow", () => {
     expect(screen.getByText("Recent deliveries")).toBeInTheDocument();
     expect(screen.getByText("200")).toBeInTheDocument();
     expect(screen.getByText("500")).toBeInTheDocument();
-    expect(screen.getByText("(attempt 2)")).toBeInTheDocument();
+    expect(screen.getByText("No response")).toBeInTheDocument();
   });
 
   it("shows empty state when no deliveries exist", async () => {
@@ -494,9 +503,10 @@ describe("WebhooksPage – Deliveries list flow", () => {
       deliveries: [
         {
           id: "delivery-1",
-          status: 200,
-          createdAt: new Date().toISOString(),
-          attempt: 1,
+          statusCode: 200,
+          success: true,
+          response: "ok",
+          attemptedAt: new Date().toISOString(),
         },
       ],
     });
