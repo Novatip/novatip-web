@@ -170,9 +170,6 @@ export const FAST_INTERVAL = 3_000;
 /** How long to keep polling at FAST_INTERVAL after a tip, matching typical ledger-indexing latency. */
 export const FAST_WINDOW_MS = 30_000;
 
-/** How long an unconfirmed row stays visible before automatic garbage collection. */
-export const UNCONFIRMED_RETENTION_MS = 5 * 60_000;
-
 // ── Component ─────────────────────────────────────────────────────────────────
 
 interface RecentTipsProps {
@@ -218,12 +215,6 @@ export function RecentTips({ jwt, limit = 20 }: RecentTipsProps) {
   const poll = useCallback(() => {
     const now = Date.now();
     fetchTips();
-
-    // Keep expired entries long enough to render as "unconfirmed", then prune
-    // stale rows past UNCONFIRMED_RETENTION_MS.
-    setPendingTips((prev) =>
-      prev.filter((p) => now - p.expiresAt <= UNCONFIRMED_RETENTION_MS),
-    );
 
     if (fastUntilRef.current !== null && now > fastUntilRef.current) {
       fastUntilRef.current = null;
