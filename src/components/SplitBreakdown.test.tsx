@@ -235,3 +235,11 @@ describe("SplitBreakdown", () => {
     expect(copyButton).toHaveAccessibleName("Couldn't copy address — try again");
   });
 });
+
+describe("SplitBreakdown heading", () => {
+  it("renders the title as a level two heading", () => {
+    render(<SplitBreakdown splits={[{ to: CREATOR, bps: 10000 }]} />);
+
+    expect(screen.getByRole("heading", { level: 2, name: "Where tips go" })).toBeDefined();
+  });
+});
