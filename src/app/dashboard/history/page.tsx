@@ -15,6 +15,7 @@ import { shortenAddress } from "@novatip/sdk";
 import { formatRawUsdc } from "@/lib/rawAmount";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { TimeAgo } from "@/components/ui/TimeAgo";
 import { cn } from "@/lib/utils";
 import { timeAgo } from "@/lib/time";
@@ -212,11 +213,7 @@ export default function HistoryPage() {
       </p>
 
       {/* Error */}
-      {error && (
-        <div role="alert" className="rounded-xl bg-danger/10 border border-danger/20 px-4 py-3">
-          <p className="text-sm text-danger">{error}</p>
-        </div>
-      )}
+      {error && <ErrorPanel message={error} onRetry={() => fetchPage(0)} retrying={loading} />}
 
       {/* Table */}
       <Card glass={false}>
