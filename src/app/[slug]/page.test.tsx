@@ -10,7 +10,7 @@
  * Covers:
  *   - The project-links footer is rendered after the main content
  *   - generateMetadata sets the canonical URL in the /alice form for both
- *     /alice and /@alice, and leaves the Open Graph URL alone
+ *     /alice and /@alice, and uses the same URL for the Open Graph URL
  */
 
 import { describe, it, expect, afterEach, vi } from "vitest";
@@ -145,9 +145,10 @@ describe("generateMetadata (/[slug])", () => {
     expect(at.alternates?.canonical).toBe(plain.alternates?.canonical);
   });
 
-  it("leaves the Open Graph URL as the backend's tipUrl", async () => {
+  it("uses the canonical URL for the Open Graph URL, whatever the backend's tipUrl", async () => {
     const metadata = await generateMetadata({ params: Promise.resolve({ slug: "@alice" }) });
 
-    expect(metadata.openGraph?.url).toBe("https://novatip.example/@alice");
+    expect(metadata.openGraph?.url).toBe(canonical());
+    expect(metadata.openGraph?.url).toBe(metadata.alternates?.canonical);
   });
 });
