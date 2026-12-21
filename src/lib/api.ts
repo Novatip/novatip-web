@@ -428,6 +428,7 @@ export const analyticsApi = {
         message: string;
         ledgerAt: string;
         messageHidden?: boolean;
+        txHash?: string;
       }>;
     }>(
       // Clamped here so no caller can send a limit the backend rejects.

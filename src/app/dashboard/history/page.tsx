@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/Button";
 import { TimeAgo } from "@/components/ui/TimeAgo";
 import { cn } from "@/lib/utils";
 import { timeAgo } from "@/lib/time";
-import { getExplorerUrl } from "@/lib/explorer";
+import { getExplorerUrl, getTxExplorerUrl } from "@/lib/explorer";
 
 /**
  * One message cell. A message is truncated to a single line by default; the
@@ -105,6 +105,23 @@ interface Tip {
   message: string;
   ledgerAt: string;
   messageHidden?: boolean;
+  txHash?: string;
+}
+
+/** Link to the tip's transaction; nothing without a hash or an explorer page. */
+function TxLink({ txHash }: { txHash?: string }) {
+  const url = txHash ? getTxExplorerUrl(txHash) : null;
+  if (!url) return null;
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="block text-xs text-fg-subtle hover:text-accent underline decoration-dotted"
+    >
+      View transaction
+    </a>
+  );
 }
 
 // Every request asks for one page, never the running total, so it stays
@@ -336,12 +353,12 @@ export default function HistoryPage() {
                   />
 
                   {/* Time */}
-                  <TimeAgo
-                    iso={tip.ledgerAt}
-                    className="col-span-2 text-right text-xs text-fg-faint"
-                  >
-                    {timeAgo(tip.ledgerAt)}
-                  </TimeAgo>
+                  <span role="cell" className="col-span-2 text-right">
+                    <TimeAgo iso={tip.ledgerAt} className="text-xs text-fg-faint">
+                      {timeAgo(tip.ledgerAt)}
+                    </TimeAgo>
+                    <TxLink txHash={tip.txHash} />
+                  </span>
                 </div>
               ))}
             </div>
