@@ -314,6 +314,13 @@ export const creatorApi = {
       jwt,
     ),
 
+  setMessageHidden: (jwt: string, tipId: string, hidden: boolean) =>
+    request<unknown>(
+      `/creators/tips/${encodeURIComponent(tipId)}/message`,
+      { method: "PATCH", body: JSON.stringify({ hidden }) },
+      jwt,
+    ),
+
   updateSplits: (
     jwt: string,
     splits: Split[],
@@ -420,6 +427,7 @@ export const analyticsApi = {
         amount: string;
         message: string;
         ledgerAt: string;
+        messageHidden?: boolean;
       }>;
     }>(
       // Clamped here so no caller can send a limit the backend rejects.

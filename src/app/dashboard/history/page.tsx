@@ -10,7 +10,7 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useWallet } from "@/contexts/WalletContext";
-import { analyticsApi, ApiError, RECENT_TIPS_MAX_LIMIT } from "@/lib/api";
+import { analyticsApi, creatorApi, ApiError, RECENT_TIPS_MAX_LIMIT } from "@/lib/api";
 import { shortenAddress } from "@novatip/sdk";
 import { formatRawUsdc } from "@/lib/rawAmount";
 import { Card } from "@/components/ui/Card";
@@ -26,7 +26,15 @@ import { getExplorerUrl } from "@/lib/explorer";
  * click, Enter or Space — a native button, so touch and keyboard users can
  * read it too.
  */
-function MessageCell({ message }: { message: string }) {
+function MessageCell({
+  message,
+  hidden,
+  onToggleHidden,
+}: {
+  message: string;
+  hidden: boolean;
+  onToggleHidden: () => void;
+}) {
   const [expanded, setExpanded] = useState(false);
 
   if (!message) {
@@ -52,6 +60,14 @@ function MessageCell({ message }: { message: string }) {
       >
         {message}
       </button>
+      <button
+        type="button"
+        onClick={onToggleHidden}
+        className="text-xs text-fg-subtle hover:text-accent underline"
+      >
+        {hidden ? "Unhide" : "Hide"}
+      </button>
+      {hidden && <span className="ml-2 text-xs text-fg-faint">Hidden from your page</span>}
     </span>
   );
 }
@@ -88,6 +104,7 @@ interface Tip {
   amount: string;
   message: string;
   ledgerAt: string;
+  messageHidden?: boolean;
 }
 
 // Every request asks for one page, never the running total, so it stays
@@ -187,6 +204,28 @@ export default function HistoryPage() {
     };
   }, [fetchPage]);
 
+  const [hideError, setHideError] = useState<string | null>(null);
+
+  function setHidden(id: string, hidden: boolean) {
+    const next = tipsRef.current.map((t) => (t.id === id ? { ...t, messageHidden: hidden } : t));
+    tipsRef.current = next;
+    setTips(next);
+  }
+
+  // Shown straight away and put back if the backend refuses.
+  async function toggleHidden(tip: Tip) {
+    if (!jwt) return;
+    const hidden = !tip.messageHidden;
+    setHideError(null);
+    setHidden(tip.id, hidden);
+    try {
+      await creatorApi.setMessageHidden(jwt, tip.id, hidden);
+    } catch {
+      setHidden(tip.id, !hidden);
+      setHideError(`Couldn't ${hidden ? "hide" : "unhide"} the message. Try again.`);
+    }
+  }
+
   function loadMore() {
     if (loading) return;
     fetchPage(tips.length);
@@ -216,6 +255,12 @@ export default function HistoryPage() {
         <div role="alert" className="rounded-xl bg-danger/10 border border-danger/20 px-4 py-3">
           <p className="text-sm text-danger">{error}</p>
         </div>
+      )}
+
+      {hideError && (
+        <p role="alert" className="text-sm text-danger">
+          {hideError}
+        </p>
       )}
 
       {/* Table */}
@@ -284,7 +329,11 @@ export default function HistoryPage() {
                   </span>
 
                   {/* Message */}
-                  <MessageCell message={tip.message} />
+                  <MessageCell
+                    message={tip.message}
+                    hidden={!!tip.messageHidden}
+                    onToggleHidden={() => void toggleHidden(tip)}
+                  />
 
                   {/* Time */}
                   <TimeAgo
