@@ -504,7 +504,7 @@ export const webhookApi = {
     ),
 
   rotateSecret: (jwt: string, id: string, options?: RequestOptions) =>
-    request<{ secret: string }>(
+    request<{ webhook: { id: string; secret: string } }>(
       `/webhooks/${encodeURIComponent(id)}/secret`,
       { ...options, method: "POST" },
       jwt,
