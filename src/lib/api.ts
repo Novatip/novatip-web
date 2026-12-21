@@ -348,7 +348,7 @@ export const creatorApi = {
 // ── Resolver ──────────────────────────────────────────────────────────────────
 
 export interface PublicTip {
-  id: string;
+  txHash: string;
   fromAddress: string;
   amount: string;
   message: string;
@@ -360,13 +360,17 @@ export interface ResolvedPage {
   tipUrl: string;
   qrSvgUrl: string;
   qrPngUrl: string;
-  /** Not returned by every backend version; treat a missing list as empty. */
-  recentTips?: PublicTip[];
 }
 
 export const resolverApi = {
   resolve: (slug: string, options?: RequestOptions) =>
     request<ResolvedPage>(`/resolve/${encodeURIComponent(slug)}`, options),
+};
+
+export const publicApi = {
+  /** The public supporters feed: GET /public/:slug/recent. */
+  recentTips: (slug: string, options?: RequestOptions) =>
+    request<{ tips: PublicTip[] }>(`/public/${encodeURIComponent(slug)}/recent`, options),
 };
 
 // ── Analytics ─────────────────────────────────────────────────────────────────

@@ -26,7 +26,7 @@ const SUPPORTER_B = "GXYZ9876543210ABCDEFGHIJKLMNOPQRSTUVWXYZ0987654321ABCD";
 
 function makeTip(overrides: Partial<PublicTip> = {}): PublicTip {
   return {
-    id: "tip-1",
+    txHash: "tip-1",
     fromAddress: SUPPORTER_A,
     amount: "50000000", // 5 USDC in stroops
     message: "Great work!",
@@ -54,9 +54,9 @@ describe("PublicSupportersFeed – empty list", () => {
     render(
       <PublicSupportersFeed
         tips={[
-          makeTip({ id: "bad-1", amount: "not-a-number" }),
-          makeTip({ id: "bad-2", amount: "1.5" }),
-          makeTip({ id: "bad-3", amount: "5 USDC" }),
+          makeTip({ txHash: "bad-1", amount: "not-a-number" }),
+          makeTip({ txHash: "bad-2", amount: "1.5" }),
+          makeTip({ txHash: "bad-3", amount: "5 USDC" }),
         ]}
       />,
     );
@@ -70,7 +70,7 @@ describe("PublicSupportersFeed – empty list", () => {
   it("does not render the empty card when at least one row is usable", () => {
     render(
       <PublicSupportersFeed
-        tips={[makeTip({ id: "bad", amount: "not-a-number" }), makeTip({ id: "good" })]}
+        tips={[makeTip({ txHash: "bad", amount: "not-a-number" }), makeTip({ txHash: "good" })]}
       />,
     );
 
@@ -86,7 +86,7 @@ describe("PublicSupportersFeed – populated list", () => {
         tips={[
           makeTip(),
           makeTip({
-            id: "tip-2",
+            txHash: "tip-2",
             fromAddress: SUPPORTER_B,
             amount: "12500000", // 1.25 USDC
             message: "Keep building",
@@ -131,9 +131,9 @@ describe("PublicSupportersFeed – malformed amounts", () => {
     render(
       <PublicSupportersFeed
         tips={[
-          makeTip({ id: "tip-good-1", amount: "50000000" }),
-          makeTip({ id: "tip-bad", amount: "not-a-number", fromAddress: SUPPORTER_B }),
-          makeTip({ id: "tip-good-2", amount: "12500000", fromAddress: SUPPORTER_B, message: "" }),
+          makeTip({ txHash: "tip-good-1", amount: "50000000" }),
+          makeTip({ txHash: "tip-bad", amount: "not-a-number", fromAddress: SUPPORTER_B }),
+          makeTip({ txHash: "tip-good-2", amount: "12500000", fromAddress: SUPPORTER_B, message: "" }),
         ]}
       />,
     );
