@@ -62,7 +62,7 @@ export function CollaboratorEarnings({ jwt }: CollaboratorEarningsProps) {
         </p>
       )}
 
-      {!loading && collaborators.length === 0 && (
+      {!loading && !error && collaborators.length === 0 && (
         <p className="text-sm text-fg-faint py-4 text-center">
           No collaborators yet — add splits to share tips with others!
         </p>

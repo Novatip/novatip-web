@@ -106,3 +106,13 @@ describe("CollaboratorEarnings", () => {
     expect(within(rows[1]).getByText(`$${formatUsdc(50000000n, 2)}`)).toBeInTheDocument();
   });
 });
+
+describe("CollaboratorEarnings – failed request", () => {
+  it("shows only the error, not the empty state", async () => {
+    collaborators.mockRejectedValue(new Error("Network down"));
+    render(<CollaboratorEarnings jwt="token" />);
+
+    expect(await screen.findByText("Network down")).toBeInTheDocument();
+    expect(screen.queryByText(/no collaborators yet/i)).not.toBeInTheDocument();
+  });
+});
