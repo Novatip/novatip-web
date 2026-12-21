@@ -115,12 +115,14 @@ export default function HistoryPage() {
   // running them synchronously, so a count assigned inside one is still zero
   // on the next line — which made the announcement always say "0 more tips".
   const tipsRef = useRef<Tip[]>([]);
+  // Cursor for the next older page, from the last response's `nextCursor`.
+  const nextCursorRef = useRef<string | null>(null);
 
   // Each call fetches one page starting after the rows already shown and
   // appends it, so a load more costs one page rather than the whole history,
   // and existing rows are never replaced.
   const fetchPage = useCallback(
-    (offset: number) => {
+    (cursor: string | null) => {
       if (!jwt) return;
 
       if (abortControllerRef.current) {
@@ -130,13 +132,12 @@ export default function HistoryPage() {
       abortControllerRef.current = controller;
 
       setLoading(true);
-      if (offset > 0) setLoadingMore(true);
+      if (cursor) setLoadingMore(true);
       analyticsApi
-        .recent(jwt, PAGE_SIZE, { signal: controller.signal }, offset)
+        .recent(jwt, PAGE_SIZE, { signal: controller.signal }, cursor)
         .then((r) => {
-          // A tip indexed between pages shifts the offset by one, which would
-          // repeat the last row of the previous page — skip ids already shown.
-          const shown = offset === 0 ? [] : tipsRef.current;
+          // Skip ids already shown, in case a page repeats a row.
+          const shown = cursor ? tipsRef.current : [];
           const seen = new Set(shown.map((t) => t.id));
           const fresh = r.tips.filter((t) => !seen.has(t.id));
           const added = fresh.length;
@@ -144,12 +145,14 @@ export default function HistoryPage() {
           const next = [...shown, ...fresh];
           tipsRef.current = next;
           setTips(next);
-          setHasMore(r.tips.length === PAGE_SIZE);
+          // The backend sends `nextCursor: null` on the last page.
+          nextCursorRef.current = r.nextCursor ?? null;
+          setHasMore(r.nextCursor != null);
           setError(null);
           setPageError(null);
           // Only announce for appended pages; the first page is already
           // conveyed by the page itself loading.
-          if (offset > 0) {
+          if (cursor) {
             setAnnouncement(added === 1 ? "1 more tip loaded." : `${added} more tips loaded.`);
           }
         })
@@ -159,7 +162,7 @@ export default function HistoryPage() {
           const message = e instanceof Error ? e.message : "Something went wrong.";
           // A failed later page must not replace the rows already shown with
           // a page-level error — report it beside the button so it can retry.
-          if (offset === 0) setError(message);
+          if (!cursor) setError(message);
           else setPageError("Couldn't load more tips. Try again.");
         })
         .finally(() => {
@@ -175,10 +178,11 @@ export default function HistoryPage() {
 
   useEffect(() => {
     tipsRef.current = [];
+    nextCursorRef.current = null;
     setTips([]);
     setHasMore(true);
     setPageError(null);
-    fetchPage(0);
+    fetchPage(null);
 
     return () => {
       if (abortControllerRef.current) {
@@ -188,8 +192,8 @@ export default function HistoryPage() {
   }, [fetchPage]);
 
   function loadMore() {
-    if (loading) return;
-    fetchPage(tips.length);
+    if (loading || !nextCursorRef.current) return;
+    fetchPage(nextCursorRef.current);
   }
 
   return (

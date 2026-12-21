@@ -412,7 +412,7 @@ export const analyticsApi = {
       jwt,
     ),
 
-  recent: (jwt: string, limit = 20, options?: RequestOptions, offset = 0) =>
+  recent: (jwt: string, limit = 20, options?: RequestOptions, cursor?: string | null) =>
     request<{
       tips: Array<{
         id: string;
@@ -421,9 +421,13 @@ export const analyticsApi = {
         message: string;
         ledgerAt: string;
       }>;
+      /** Pass back as `cursor` for the next older page; `null` on the last page. */
+      nextCursor: string | null;
     }>(
       // Clamped here so no caller can send a limit the backend rejects.
-      `/analytics/recent?limit=${Math.min(Math.max(limit, 1), RECENT_TIPS_MAX_LIMIT)}&offset=${Math.max(offset, 0)}`,
+      `/analytics/recent?limit=${Math.min(Math.max(limit, 1), RECENT_TIPS_MAX_LIMIT)}${
+        cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""
+      }`,
       options,
       jwt,
     ),
