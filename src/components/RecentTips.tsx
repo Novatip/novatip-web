@@ -92,13 +92,23 @@ function displayAmountToStroops(display: string): bigint {
   return BigInt(integer) * STROOPS_PER_USDC + BigInt(paddedFraction);
 }
 
+/** Allowed difference between the browser clock and the ledger close time. */
+const CLOCK_SKEW_MS = 60_000;
+
 /**
  * Return true when an indexed tip is the on-chain counterpart of a pending
- * optimistic entry — same sender AND the raw amount corresponds to the dollar
- * value the user submitted (>= to survive rounding and split scenarios).
+ * optimistic entry — same sender, a ledger time that is not older than the
+ * pending entry (within a small clock difference), AND the raw amount
+ * corresponds to the dollar value the user submitted (>= to survive rounding
+ * and split scenarios).
  */
 export function isMatch(indexed: IndexedTip, pending: PendingTip): boolean {
   if (indexed.fromAddress !== pending.fromAddress) return false;
+  // A pending entry is created FAST_WINDOW_MS before it expires. An earlier tip
+  // from the same sender cannot be its counterpart, however large it was.
+  const createdAt = pending.expiresAt - FAST_WINDOW_MS;
+  const ledgerTime = Date.parse(indexed.ledgerAt);
+  if (!Number.isNaN(ledgerTime) && ledgerTime < createdAt - CLOCK_SKEW_MS) return false;
   try {
     return BigInt(indexed.amount) >= displayAmountToStroops(pending.displayAmount);
   } catch {
