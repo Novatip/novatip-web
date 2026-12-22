@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/Badge";
 import { QRDownload } from "@/components/QRDownload";
 import { SplitBreakdown } from "@/components/SplitBreakdown";
 import { PublicSupportersFeed } from "@/components/PublicSupportersFeed";
+import { FeedRefresher } from "@/components/FeedRefresher";
 import { Avatar } from "@/components/Avatar";
 
 interface Props {
@@ -168,6 +169,7 @@ export default async function TipPage({ params, searchParams }: Props) {
 
           {/* Social proof — recent tips */}
           <div className="mt-6">
+            <FeedRefresher slug={slug} />
             <PublicSupportersFeed tips={recentTips} />
           </div>
         </div>
