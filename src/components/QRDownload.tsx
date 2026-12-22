@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/Button";
 import { CopyFallback } from "@/components/CopyFallback";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { getTipUrl } from "@/lib/tipUrl";
+import { canNativeShare, isUserCancellation } from "@/lib/share";
 import { cn } from "@/lib/utils";
 
 const QR_DOWNLOAD_TIMEOUT_MS = 15000;
@@ -32,6 +33,14 @@ export function QRDownload({ slug, pngUrl, className }: QRDownloadProps) {
   const abortControllerRef = useRef<AbortController | null>(null);
 
   const tipUrl = getTipUrl(slug);
+  const shareData: ShareData = { title: `Tip @${slug} on Novatip`, url: tipUrl };
+
+  // Detected after mount, not during render: the server has no navigator, and
+  // guessing there would render a different button than the client hydrates.
+  const [canShare, setCanShare] = useState(false);
+  useEffect(() => {
+    setCanShare(canNativeShare({ title: `Tip @${slug} on Novatip`, url: tipUrl }));
+  }, [slug, tipUrl]);
 
   // ── Cleanup on unmount ─────────────────────────────────────────────────────
   useEffect(() => {
@@ -48,6 +57,18 @@ export function QRDownload({ slug, pngUrl, className }: QRDownloadProps) {
   // leave the user believing they had it when they did not.
   async function handleCopy() {
     await copy(tipUrl);
+  }
+
+  // ── Share ──────────────────────────────────────────────────────────────────
+  // Backing out of the sheet is a decision, not a problem. Any other failure
+  // means nothing was shared, so the link is copied instead.
+  async function handleShare() {
+    try {
+      await navigator.share(shareData);
+    } catch (error) {
+      if (isUserCancellation(error)) return;
+      await handleCopy();
+    }
   }
 
   // ── Download PNG ───────────────────────────────────────────────────────────
@@ -147,6 +168,26 @@ export function QRDownload({ slug, pngUrl, className }: QRDownloadProps) {
         >
           Download PNG
         </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="no-print mt-2 w-full"
+          onClick={() => window.print()}
+          aria-label="Print QR code"
+        >
+          Print
+        </Button>
+        {canShare && (
+          <Button
+            variant="secondary"
+            size="sm"
+            className="no-print mt-2 w-full"
+            onClick={handleShare}
+            aria-label="Share tip page"
+          >
+            Share
+          </Button>
+        )}
       </div>
 
       {downloadError && (

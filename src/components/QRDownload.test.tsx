@@ -190,3 +190,57 @@ describe("QRDownload – printed link", () => {
     );
   });
 });
+
+describe("QRDownload – print", () => {
+  it("opens the print dialog and stays off the printout", async () => {
+    const print = vi.spyOn(window, "print").mockImplementation(() => {});
+    render(<QRDownload slug={SLUG} pngUrl={PNG_URL} />);
+
+    const button = screen.getByRole("button", { name: "Print QR code" });
+    expect(button).toHaveClass("no-print");
+
+    await userEvent.click(button);
+    expect(print).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("QRDownload – share", () => {
+  function defineShare(value: unknown) {
+    Object.defineProperty(navigator, "share", { value, configurable: true, writable: true });
+  }
+
+  afterEach(() => {
+    defineShare(undefined);
+  });
+
+  it("hides Share when the browser has no share sheet", () => {
+    defineShare(undefined);
+    render(<QRDownload slug={SLUG} pngUrl={PNG_URL} />);
+
+    expect(screen.queryByRole("button", { name: "Share tip page" })).not.toBeInTheDocument();
+  });
+
+  it("shows Share and opens the sheet when the browser supports it", async () => {
+    const share = vi.fn(async () => {});
+    defineShare(share);
+    render(<QRDownload slug={SLUG} pngUrl={PNG_URL} />);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Share tip page" }));
+
+    expect(share).toHaveBeenCalledWith({ title: `Tip @${SLUG} on Novatip`, url: expectedTipUrl() });
+  });
+
+  it("shows no error when the sheet is cancelled", async () => {
+    const share = vi.fn(async () => {
+      throw new DOMException("cancelled", "AbortError");
+    });
+    defineShare(share);
+    render(<QRDownload slug={SLUG} pngUrl={PNG_URL} />);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Share tip page" }));
+
+    expect(share).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy tip URL" })).toHaveTextContent("Copy");
+  });
+});

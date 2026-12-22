@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { formatBps, splitEqually } from "@/lib/splits";
 import { formatNumber } from "@/lib/format";
 import type { Split } from "@/lib/types";
+import type { JarSyncResult } from "@/lib/jar";
 
 // Rows carry a client-only id so React can key on stable identity instead of
 // array index. It never leaves the component — see handleSave, which strips
@@ -61,7 +62,8 @@ function parseBpsInput(raw: string): number | null {
 
 interface SplitsManagerProps {
   initial: Split[];
-  onSave: (splits: Split[]) => Promise<void>;
+  /** May resolve with the on-chain sync result so an unchanged save can say so. */
+  onSave: (splits: Split[]) => Promise<void | JarSyncResult>;
   disabled?: boolean;
   /**
    * The creator's own connected wallet, if known. Used only to warn when it
@@ -84,6 +86,7 @@ export function SplitsManager({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [unchanged, setUnchanged] = useState(false);
   // True while the "your wallet isn't in this list" warning is up, waiting
   // for the creator to either back out or confirm it is intentional.
   const [confirmingMissingWallet, setConfirmingMissingWallet] = useState(false);
@@ -112,6 +115,7 @@ export function SplitsManager({
 
   function updateRow(index: number, field: keyof Split, value: string) {
     setSuccess(false);
+    setUnchanged(false);
     setConfirmingMissingWallet(false);
     setRows((prev) => prev.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
   }
@@ -123,6 +127,7 @@ export function SplitsManager({
 
   function splitEvenly() {
     setSuccess(false);
+    setUnchanged(false);
     setConfirmingMissingWallet(false);
     const shares = splitEqually(rows.length);
     setRows((prev) => prev.map((row, i) => ({ ...row, bps: String(shares[i]) })));
@@ -152,12 +157,17 @@ export function SplitsManager({
     setSaving(true);
     setError(null);
     setSuccess(false);
+    setUnchanged(false);
     try {
       // The id is a client-only React key, and bps is parsed from the raw
       // input here (canSave already guarantees every row parses cleanly) —
       // the backend and contract only ever expect finite integer { to, bps }.
-      await onSave(rows.map((row) => ({ to: row.to, bps: parseBpsInput(row.bps)! })));
-      setSuccess(true);
+      const result = await onSave(
+        rows.map((row) => ({ to: row.to, bps: parseBpsInput(row.bps)! })),
+      );
+      // The chain already matched, so the wallet never opened and nothing was written.
+      if (result === "unchanged") setUnchanged(true);
+      else setSuccess(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save splits.");
     } finally {
@@ -316,6 +326,11 @@ export function SplitsManager({
       {success && (
         <p role="status" className="text-sm text-success">
           Splits saved successfully!
+        </p>
+      )}
+      {unchanged && (
+        <p role="status" className="text-sm text-fg-subtle">
+          No changes to save on-chain.
         </p>
       )}
 
