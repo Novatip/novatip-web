@@ -185,12 +185,15 @@ export default function HistoryPage() {
           // Only announce for appended pages; the first page is already
           // conveyed by the page itself loading.
           if (offset > 0) {
+            // The running total keeps consecutive announcements different, so
+            // the live region changes and is read out every time.
+            const total = next.length;
             setAnnouncement(
               added === 0
                 ? "No more tips to load."
                 : added === 1
-                  ? "1 more tip loaded."
-                  : `${added} more tips loaded.`,
+                  ? `1 more tip loaded. ${total} tips shown.`
+                  : `${added} more tips loaded. ${total} tips shown.`,
             );
           }
         })
