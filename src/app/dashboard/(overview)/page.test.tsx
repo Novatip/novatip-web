@@ -9,7 +9,7 @@
  *   - The jar status banner appears once the creator loads
  */
 
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, cleanup, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import DashboardPage from "./page";
@@ -122,5 +122,30 @@ describe("DashboardPage – jar status banner", () => {
     expect(screen.queryByTestId("jar-status-banner")).not.toBeInTheDocument();
 
     expect(await screen.findByTestId("jar-status-banner")).toHaveAttribute("data-jar-id", "@ada");
+  });
+});
+
+describe("DashboardPage – no data", () => {
+  beforeEach(() => {
+    me.mockResolvedValue({ user: { slug: "ada" } });
+    getBySlug.mockResolvedValue({ creator: MOCK_CREATOR });
+  });
+
+  it("shows dashes, not zeros, when the totals request fails", async () => {
+    totals.mockRejectedValue(new Error("Network down"));
+    render(<DashboardPage />);
+
+    expect(await screen.findByText("Network down")).toBeInTheDocument();
+    expect(screen.getAllByText("—")).toHaveLength(3);
+    expect(screen.queryByText("0")).not.toBeInTheDocument();
+  });
+
+  it("still shows a real zero", async () => {
+    totals.mockResolvedValue({ totalTips: 0, totalAmountRaw: "0", uniqueSupporters: 0 });
+    render(<DashboardPage />);
+
+    expect(await screen.findByText("$0.00")).toBeInTheDocument();
+    expect(screen.getAllByText("0")).toHaveLength(2);
+    expect(screen.queryByText("—")).not.toBeInTheDocument();
   });
 });

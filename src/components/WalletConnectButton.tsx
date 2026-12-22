@@ -8,7 +8,8 @@
  */
 
 import { useWallet, type WalletErrorCode } from "@/contexts/WalletContext";
-import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
+import { useEffect } from "react";
+import { COPIED_RESET_DELAY, useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import { shortenAddress } from "@novatip/sdk";
@@ -46,7 +47,14 @@ function DisconnectIcon({ className }: { className?: string }) {
 // pointing a collaborator at their account has no other way to get the full
 // address out of the shortened display, so the chip itself copies it.
 function AddressChip({ publicKey }: { publicKey: string }) {
-  const { copied, failed, copy } = useCopyToClipboard();
+  const { copied, failed, copy, reset } = useCopyToClipboard();
+
+  // A failed copy has no manual fallback here, so go back to idle by itself.
+  useEffect(() => {
+    if (!failed) return;
+    const timer = setTimeout(reset, COPIED_RESET_DELAY);
+    return () => clearTimeout(timer);
+  }, [failed, reset]);
 
   const label = copied
     ? "Full address copied"
