@@ -147,3 +147,22 @@ describe("WalletConnectButton – connected", () => {
     expect(mockWallet.disconnect).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("WalletConnectButton – error announcement", () => {
+  it("announces a connection error as an alert", () => {
+    mockWallet.error = "Request rejected";
+    render(<WalletConnectButton />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Request rejected");
+  });
+
+  it("announces the missing extension as an alert with the install link", () => {
+    mockWallet.error = "Freighter wallet extension not found.";
+    mockWallet.errorCode = "FREIGHTER_NOT_INSTALLED";
+    render(<WalletConnectButton />);
+    expect(screen.getByRole("alert")).toHaveTextContent(/freighter\.app/);
+    expect(screen.getByRole("link", { name: "freighter.app" })).toHaveAttribute(
+      "href",
+      "https://freighter.app",
+    );
+  });
+});
