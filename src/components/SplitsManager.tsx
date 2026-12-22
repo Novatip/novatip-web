@@ -400,7 +400,6 @@ export function SplitsManager({
               size="md"
               className="flex-1"
               onClick={() => void handleSave()}
-              aria-label="Save splits without my wallet as a recipient"
             >
               Save anyway
             </Button>
@@ -413,7 +412,6 @@ export function SplitsManager({
           disabled={!canSave}
           loading={saving}
           onClick={requestSave}
-          aria-label="Save collaborator splits"
         >
           {saving ? "Saving…" : "Save splits"}
         </Button>

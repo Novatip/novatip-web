@@ -328,7 +328,6 @@ export function ProfileForm({ jwt, creator, onUpdate, disabled = false }: Profil
               size="md"
               loading={profileSaving}
               disabled={profileSaving || profileHasErrors || !profileDirty || disabled}
-              aria-label="Save profile changes"
             >
               {profileSaving ? "Saving…" : "Save changes"}
             </Button>

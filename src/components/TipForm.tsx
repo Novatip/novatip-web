@@ -304,7 +304,6 @@ export function TipForm({ jarId, slug, splits = [], initialAmount }: TipFormProp
                   className="flex-1"
                   disabled={!formValid}
                   onClick={() => void handleTip()}
-                  aria-label={`Confirm sending $${amount} USDC tip`}
                 >
                   Confirm ${amount} tip
                 </Button>
