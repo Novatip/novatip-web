@@ -22,6 +22,8 @@ export function SplitsStep({ slug, onNext }: SplitsStepProps) {
   const { jwt, publicKey } = useWallet();
   const [defaulting, setDefaulting] = useState(false);
   const [defaultError, setDefaultError] = useState<string | null>(null);
+  // True while SplitsManager has its own save in flight.
+  const [managerSaving, setManagerSaving] = useState(false);
 
   /**
    * The chain is written first and the backend second. The contract is what
@@ -73,6 +75,7 @@ export function SplitsStep({ slug, onNext }: SplitsStepProps) {
         onSave={save}
         disabled={defaulting}
         connectedAddress={publicKey ?? undefined}
+        onSavingChange={setManagerSaving}
       />
 
       <p className="text-xs text-fg-faint text-center">
@@ -88,7 +91,7 @@ export function SplitsStep({ slug, onNext }: SplitsStepProps) {
         className="self-center"
         onClick={handleJustMe}
         loading={defaulting}
-        disabled={defaulting || !publicKey}
+        disabled={defaulting || managerSaving || !publicKey}
       >
         {defaulting ? "Registering…" : "Just me — 100%"}
       </Button>

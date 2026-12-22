@@ -159,7 +159,10 @@ export function SlugStep({ jwt, onNext }: SlugStepProps) {
           <input
             type="text"
             value={slug}
-            onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ""))}
+            onChange={(e) => {
+              setError(null);
+              setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ""));
+            }}
             placeholder="yourname"
             maxLength={32}
             disabled={saving}
@@ -247,7 +250,11 @@ export function SlugStep({ jwt, onNext }: SlugStepProps) {
         </p>
       </div>
 
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
 
       <Button
         type="submit"

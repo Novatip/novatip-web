@@ -25,15 +25,24 @@ vi.mock("@/contexts/WalletContext", () => ({
 
 // SplitsManager has its own tests; this stub just lets the test trigger onSave.
 vi.mock("@/components/SplitsManager", () => ({
-  SplitsManager: ({ onSave }: { onSave: (splits: unknown[]) => Promise<unknown> }) => (
+  SplitsManager: ({
+    onSave,
+    onSavingChange,
+  }: {
+    onSave: (splits: unknown[]) => Promise<unknown>;
+    onSavingChange?: (saving: boolean) => void;
+  }) => (
     <button
       type="button"
-      onClick={() =>
+      onClick={() => {
+        onSavingChange?.(true);
         onSave([
           { to: PUBLIC_KEY, bps: 7000 },
           { to: COLLABORATOR, bps: 3000 },
-        ]).catch(() => undefined)
-      }
+        ])
+          .catch(() => undefined)
+          .finally(() => onSavingChange?.(false));
+      }}
     >
       Save splits
     </button>
@@ -113,5 +122,26 @@ describe("SplitsStep", () => {
 
     expect(await screen.findByText("Simulation failed")).toBeInTheDocument();
     expect(updateSplits).not.toHaveBeenCalled();
+  });
+
+  it("disables Just me while a splits save is in flight and re-enables it after a failure", async () => {
+    const user = userEvent.setup();
+    let rejectChain!: (err: Error) => void;
+    syncJarToChain.mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          rejectChain = reject;
+        }),
+    );
+    render(<SplitsStep slug="ada" onNext={vi.fn()} />);
+
+    const justMe = screen.getByRole("button", { name: "Just me — 100%" });
+    expect(justMe).toBeEnabled();
+
+    await user.click(screen.getByRole("button", { name: "Save splits" }));
+    await waitFor(() => expect(justMe).toBeDisabled());
+
+    rejectChain(new Error("User rejected the signature"));
+    await waitFor(() => expect(justMe).toBeEnabled());
   });
 });

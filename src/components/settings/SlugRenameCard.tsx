@@ -114,6 +114,7 @@ export function SlugRenameCard({ jwt, creator, onUpdate }: SlugRenameCardProps) 
               value={newSlug}
               onChange={(e) => {
                 setRenameSaved(false);
+                setRenameError(null);
                 setNewSlug(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ""));
               }}
               placeholder={creator.slug}
