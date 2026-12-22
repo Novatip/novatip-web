@@ -295,14 +295,14 @@ export function ProfileForm({ jwt, creator, onUpdate, disabled = false }: Profil
 
           {/* Save error */}
           {profileError && (
-            <div className="rounded-xl bg-danger/10 border border-danger/20 px-4 py-3">
+            <div role="alert" className="rounded-xl bg-danger/10 border border-danger/20 px-4 py-3">
               <p className="text-sm text-danger">{profileError}</p>
             </div>
           )}
 
           {/* Success */}
           {profileSaved && (
-            <div className="rounded-xl bg-success/10 border border-success/20 px-4 py-3">
+            <div role="status" className="rounded-xl bg-success/10 border border-success/20 px-4 py-3">
               <p className="text-sm text-success">
                 Profile saved — your tip page reflects the changes.
               </p>
