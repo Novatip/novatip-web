@@ -128,16 +128,18 @@ export function SlugRenameCard({ jwt, creator, onUpdate }: SlugRenameCardProps) 
 
           <div className="flex items-center justify-between">
             <p className="text-xs text-fg-faint">3–32 chars: lowercase, numbers, hyphens, underscores</p>
-            {slugValid &&
-              !isUnchanged &&
-              (checking ? (
-                <Badge variant="default">Checking…</Badge>
-              ) : available === true ? (
-                <Badge variant="success">Available ✓</Badge>
-              ) : available === false ? (
-                <Badge variant="error">Taken</Badge>
-              ) : null)}
-            {isUnchanged && <Badge variant="default">That&apos;s your current slug</Badge>}
+            <div role="status" aria-live="polite">
+              {slugValid &&
+                !isUnchanged &&
+                (checking ? (
+                  <Badge variant="default">Checking…</Badge>
+                ) : available === true ? (
+                  <Badge variant="success">Available ✓</Badge>
+                ) : available === false ? (
+                  <Badge variant="error">Taken</Badge>
+                ) : null)}
+              {isUnchanged && <Badge variant="default">That&apos;s your current slug</Badge>}
+            </div>
           </div>
         </div>
 
@@ -152,8 +154,16 @@ export function SlugRenameCard({ jwt, creator, onUpdate }: SlugRenameCardProps) 
           I understand my old link will stop working immediately.
         </label>
 
-        {renameError && <p className="text-sm text-danger">{renameError}</p>}
-        {renameSaved && <p className="text-sm text-success">Slug renamed successfully!</p>}
+        {renameError && (
+          <p role="alert" className="text-sm text-danger">
+            {renameError}
+          </p>
+        )}
+        {renameSaved && (
+          <p role="status" className="text-sm text-success">
+            Slug renamed successfully!
+          </p>
+        )}
 
         <Button
           size="lg"
