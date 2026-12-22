@@ -1114,7 +1114,7 @@ If tests fail, inspect the failure to determine whether the stub's implementatio
 
 ### State layers
 
-There are three places state can live. Use the right one for the job.
+There are four places state can live. Use the right one for the job.
 
 **`WalletContext` (`src/contexts/WalletContext.tsx`)**
 
@@ -1135,6 +1135,24 @@ connection but never needs a creator JWT.
 Put state here only if it must survive navigation or must be visible to
 unrelated parts of the tree at the same time. Everything else belongs closer to
 the component that uses it.
+
+**`CreatorContext` (`src/contexts/CreatorContext.tsx`)**
+
+The signed-in creator's profile, shared with every dashboard page. The dashboard
+layout is the only place that loads it, so a page should read it with
+`useCreator()` instead of fetching the profile again. `useCreator()` returns
+five values:
+
+| Value | What it is |
+|-------|-----------|
+| `creator` | The creator's profile, or `null` while loading, after a failure, or when signed out |
+| `loading` | True while the profile is being fetched |
+| `error` | Message from the last failed fetch, or `null` |
+| `refresh` | Fetches the profile again. Call it after a change the page did not receive back from the API |
+| `setCreator` | Replaces the profile with one the page already holds, such as the response of a save, so every page sees the update without another request |
+
+`useCreator()` works only inside the dashboard: it throws if it is called
+outside the dashboard layout, so do not use it on public or tip pages.
 
 **Per-component fetching**
 
