@@ -8,7 +8,7 @@
  * exactly 10,000 before allowing a creator to save changes.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Badge } from "@/components/ui/Badge";
@@ -72,6 +72,8 @@ interface SplitsManagerProps {
    * (a charity jar) but far more often a mistake.
    */
   connectedAddress?: string;
+  /** Called with true while a save is in flight and false when it ends. */
+  onSavingChange?: (saving: boolean) => void;
 }
 
 export function SplitsManager({
@@ -79,11 +81,15 @@ export function SplitsManager({
   onSave,
   disabled = false,
   connectedAddress,
+  onSavingChange,
 }: SplitsManagerProps) {
   const [rows, setRows] = useState<SplitRowState[]>(
     (initial.length > 0 ? initial : [{ to: "", bps: 10000 }]).map(withId),
   );
   const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    onSavingChange?.(saving);
+  }, [saving, onSavingChange]);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [unchanged, setUnchanged] = useState(false);

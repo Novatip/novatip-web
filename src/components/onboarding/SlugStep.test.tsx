@@ -131,6 +131,30 @@ describe("SlugStep – reserved slugs", () => {
   });
 });
 
+describe("SlugStep – claim error", () => {
+  it("announces a failed claim and clears it when the slug changes", async () => {
+    mocks.checkSlug.mockResolvedValue({ available: true });
+    mocks.claim.mockRejectedValue(new Error("Slug already claimed"));
+    render(<SlugStep jwt="jwt" onNext={vi.fn()} />);
+
+    await typeSlug("ada");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /claim @ada/i }));
+    });
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Slug already claimed");
+
+    await typeSlug("adam");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    mocks.claim.mockRejectedValue(new Error("Still failing"));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /claim @adam/i }));
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent("Still failing");
+  });
+});
+
 describe("SlugStep – optional profile fields", () => {
   async function claim() {
     await act(async () => {

@@ -92,6 +92,22 @@ describe("HistoryPage – load more announcement", () => {
     await waitFor(() => expect(status).toHaveTextContent("1 more tip loaded."));
   });
 
+  it("does not announce zero tips when the only page was exactly full", async () => {
+    recent
+      .mockResolvedValueOnce({ tips: makeTips(PAGE_SIZE, 0) })
+      .mockResolvedValueOnce({ tips: [] });
+    const user = userEvent.setup();
+
+    render(<HistoryPage />);
+
+    await user.click(await screen.findByRole("button", { name: "Load more" }));
+
+    const status = await screen.findByRole("status");
+    await waitFor(() => expect(status).toHaveTextContent("No more tips to load."));
+    expect(status).not.toHaveTextContent(/\b0 more tips/);
+    expect(screen.getByText(/that.s all your tips/i)).toBeInTheDocument();
+  });
+
   it("does not announce anything for the initial page load", async () => {
     twoPages(3);
 

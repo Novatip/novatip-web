@@ -185,7 +185,13 @@ export default function HistoryPage() {
           // Only announce for appended pages; the first page is already
           // conveyed by the page itself loading.
           if (offset > 0) {
-            setAnnouncement(added === 1 ? "1 more tip loaded." : `${added} more tips loaded.`);
+            setAnnouncement(
+              added === 0
+                ? "No more tips to load."
+                : added === 1
+                  ? "1 more tip loaded."
+                  : `${added} more tips loaded.`,
+            );
           }
         })
         .catch((e: unknown) => {
