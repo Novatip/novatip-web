@@ -23,7 +23,8 @@ A clear and concise description of what actually happened.
 
 ## Environment
 - Browser: [e.g. Chrome 120, Firefox 121, Safari 17]
-- Wallet: [e.g. MetaMask, Phantom, Coinbase Wallet]
+- Wallet: Freighter, with its version [e.g. 5.x]
+- Network: [testnet or mainnet]
 - OS: [e.g. Windows 11, macOS 14, Ubuntu 22.04]
 
 ## Additional context

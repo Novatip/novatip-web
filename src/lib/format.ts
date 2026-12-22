@@ -49,3 +49,15 @@ export function formatMediumDateTime(date: Date, localeOverride?: string): strin
 export function formatNumber(value: number, localeOverride?: string): string {
   return value.toLocaleString(localeOverride ?? getLocale());
 }
+
+/**
+ * Format a Date as a short month and day (e.g. "Mar 8" in en-US). Read in UTC,
+ * so a calendar date never shifts with the viewer's time zone.
+ */
+export function formatMonthDay(date: Date, localeOverride?: string): string {
+  return date.toLocaleDateString(localeOverride ?? getLocale(), {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
