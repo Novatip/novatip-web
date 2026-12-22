@@ -36,14 +36,14 @@ describe("getChartWindow", () => {
     expect(getChartWindow()).toBe(DEFAULT_CHART_WINDOW);
   });
 
-  it.each([7, 14, 30])("restores a validly stored window of %i days", (days) => {
+  it.each([7, 14, 30, 90])("restores a validly stored window of %i days", (days) => {
     window.localStorage.setItem(CHART_WINDOW_STORAGE_KEY, String(days));
     expect(getChartWindow()).toBe(days);
   });
 
   it.each([
     ["5", "not an offered window"],
-    ["90", "out of range"],
+    ["365", "out of range"],
     ["-7", "negative"],
     ["7.5", "fractional"],
     ["abc", "non-numeric"],
@@ -65,6 +65,11 @@ describe("storeChartWindow", () => {
   it("round-trips through getChartWindow", () => {
     storeChartWindow(14);
     expect(getChartWindow()).toBe(14);
+  });
+
+  it("remembers the 90 day window", () => {
+    storeChartWindow(90);
+    expect(getChartWindow()).toBe(90);
   });
 
   it("does not throw when storage is unavailable", () => {

@@ -82,3 +82,13 @@ describe("Leaderboard – copy address control", () => {
     );
   });
 });
+
+describe("Leaderboard – failed request", () => {
+  it("shows only the error, not the empty state", async () => {
+    topSupporters.mockRejectedValue(new Error("Network down"));
+    render(<Leaderboard jwt="jwt" />);
+
+    expect(await screen.findByText("Network down")).toBeInTheDocument();
+    expect(screen.queryByText(/no supporters yet/i)).not.toBeInTheDocument();
+  });
+});

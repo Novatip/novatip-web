@@ -75,7 +75,7 @@ describe("HistoryPage – load more announcement", () => {
     await user.click(button);
 
     const status = await screen.findByRole("status");
-    await waitFor(() => expect(status).toHaveTextContent("3 more tips loaded."));
+    await waitFor(() => expect(status).toHaveTextContent("3 more tips loaded. 23 tips shown."));
     expect(status).toHaveAttribute("aria-live", "polite");
   });
 
@@ -89,7 +89,44 @@ describe("HistoryPage – load more announcement", () => {
     await user.click(button);
 
     const status = await screen.findByRole("status");
-    await waitFor(() => expect(status).toHaveTextContent("1 more tip loaded."));
+    await waitFor(() => expect(status).toHaveTextContent("1 more tip loaded. 21 tips shown."));
+  });
+
+  it("announces every full page differently so the live region changes each time", async () => {
+    recent
+      .mockResolvedValueOnce({ tips: makeTips(PAGE_SIZE, 0) })
+      .mockResolvedValueOnce({ tips: makeTips(PAGE_SIZE, PAGE_SIZE) })
+      .mockResolvedValueOnce({ tips: makeTips(PAGE_SIZE, PAGE_SIZE * 2) });
+    const user = userEvent.setup();
+
+    render(<HistoryPage />);
+
+    await user.click(await screen.findByRole("button", { name: "Load more" }));
+    const status = await screen.findByRole("status");
+    await waitFor(() =>
+      expect(status).toHaveTextContent("20 more tips loaded. 40 tips shown."),
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Load more" }));
+    await waitFor(() =>
+      expect(status).toHaveTextContent("20 more tips loaded. 60 tips shown."),
+    );
+  });
+
+  it("does not announce zero tips when the only page was exactly full", async () => {
+    recent
+      .mockResolvedValueOnce({ tips: makeTips(PAGE_SIZE, 0) })
+      .mockResolvedValueOnce({ tips: [] });
+    const user = userEvent.setup();
+
+    render(<HistoryPage />);
+
+    await user.click(await screen.findByRole("button", { name: "Load more" }));
+
+    const status = await screen.findByRole("status");
+    await waitFor(() => expect(status).toHaveTextContent("No more tips to load."));
+    expect(status).not.toHaveTextContent(/\b0 more tips/);
+    expect(screen.getByText(/that.s all your tips/i)).toBeInTheDocument();
   });
 
   it("does not announce anything for the initial page load", async () => {
@@ -151,7 +188,7 @@ describe("HistoryPage – focus", () => {
 
     await screen.findByRole("status");
     await waitFor(() =>
-      expect(screen.getByRole("status")).toHaveTextContent(`${PAGE_SIZE} more tips loaded.`),
+      expect(screen.getByRole("status")).toHaveTextContent(`${PAGE_SIZE} more tips loaded. ${PAGE_SIZE * 2} tips shown.`),
     );
 
     expect(button).toHaveFocus();

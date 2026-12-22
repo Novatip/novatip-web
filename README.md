@@ -188,8 +188,8 @@ happens before any request is served, not mid-funnel when a supporter presses Ti
 | `NEXT_PUBLIC_TIP_SPLITTER_CONTRACT_ID` | **yes** | — | 56-char Soroban contract ID starting with `C`. Missing or malformed → build/boot error. |
 | `NEXT_PUBLIC_API_URL` | no | `http://localhost:3001/api/v1` | Backend API base URL. Override in staging/production. |
 | `NEXT_PUBLIC_SITE_URL` | no | `http://localhost:3000` | Public origin for Open Graph `metadataBase`. Must be an absolute `http(s)` URL. A malformed value fails the build. |
-| `NEXT_PUBLIC_STELLAR_NETWORK` | no | `testnet` | `testnet` or `mainnet`. |
-| `NEXT_PUBLIC_USDC_CONTRACT_ID` | no | `CBIELTK6…QDAMA` | USDC SAC address. Override only for custom local networks. |
+| `NEXT_PUBLIC_STELLAR_NETWORK` | no | `testnet` | `testnet`, `mainnet` or `local`. |
+| `NEXT_PUBLIC_USDC_CONTRACT_ID` | **on mainnet** | `CBIELTK6…QDAMA` on testnet and local | USDC SAC address. Required when the network is `mainnet`, where the testnet address does not exist. On `testnet` and `local` it falls back to the testnet address. |
 | `NEXT_PUBLIC_DEMO_SLUG` | no | unset | Slug of a claimed creator page that the home page's "See a demo page" button links to. When unset the button is hidden. |
 
 ### NEXT_PUBLIC_TIP_SPLITTER_CONTRACT_ID
@@ -257,7 +257,7 @@ the deployment.
 | `NEXT_PUBLIC_API_URL` | **Always.** | Defaults to `http://localhost:3001/api/v1`. Set it to the deployed novatip-backend's URL, or every dashboard panel and the public tip page will fail to load data. |
 | `NEXT_PUBLIC_STELLAR_NETWORK` | Only to deploy against Mainnet. | Defaults to `testnet`, which is correct for a staging/preview deployment. Production against real funds needs `mainnet`. |
 | `NEXT_PUBLIC_DEMO_SLUG` | Optional. | Unset hides the home page's "See a demo page" button. Set it to the slug of a creator page that exists on that deployment — the app has no `/demo` route of its own. |
-| `NEXT_PUBLIC_USDC_CONTRACT_ID` | Rarely. | The default is the well-known SAC address for both Testnet and Mainnet. Only override for a custom network (e.g. a private Futurenet node). |
+| `NEXT_PUBLIC_USDC_CONTRACT_ID` | **Yes on Mainnet.** | The default is the Testnet SAC address, which does not exist on Mainnet, so the build fails without a value there. Testnet and local fall back to the default. |
 
 ### Security headers
 
@@ -444,7 +444,7 @@ Endpoints marked **[NOT IMPLEMENTED]** do not yet exist on the backend.
 | `/dashboard` (overview) | `GET /auth/me`<br>`GET /creators/:slug`<br>`GET /analytics/totals`<br>`GET /analytics/timeseries`<br>`GET /analytics/recent`<br>`GET /analytics/top-supporters`<br>`GET /analytics/collaborators` | Fetches creator profile, totals summary, and renders TipChart, RecentTips, Leaderboard, and CollaboratorEarnings components |
 | `/dashboard/history` | `GET /analytics/recent` | Paginated tip history with offset |
 | `/dashboard/qr` | `GET /auth/me` | Fetches slug to generate QR code client-side |
-| `/dashboard/settings` | `GET /auth/me`<br>`GET /creators/:slug`<br>`PATCH /creators/me`<br>`PATCH /creators/me/slug`<br>`GET /creators/check/:slug` | Profile editing and slug rename |
+| `/dashboard/settings` | `GET /auth/me`<br>`GET /creators/:slug`<br>`PATCH /creators/me`<br>`PATCH /creators/me/slug`<br>`GET /creators/check/:slug`<br>`GET /notifications/preferences`<br>`PATCH /notifications/preferences` | Profile editing, slug rename, and notification preferences (`NotificationPreferences`) |
 | `/dashboard/splits` | `GET /auth/me`<br>`GET /creators/:slug`<br>`PATCH /creators/me/splits` | Collaborator split configuration |
 | `/dashboard/webhooks` | `GET /webhooks`<br>`POST /webhooks`<br>`DELETE /webhooks/:id`<br>`GET /webhooks/:id/deliveries`<br>`POST /webhooks/:id/ping`<br>`POST /webhooks/:id/secret`<br>`PATCH /webhooks/:id` | Full webhook management: list, create, delete, view delivery history, test with ping, rotate secret, and enable/disable |
 
@@ -527,14 +527,15 @@ stateDiagram-v2
 | State | What the user sees | Leaves when |
 |---|---|---|
 | `input` | Amount picker, message box, send button. Without a connected wallet the button is replaced by a connect prompt. | The send button is clicked (`handleCtaClick`). |
-| `confirm` | A warning naming the amount, with **Cancel** and **Confirm**. The message box is disabled. | **Cancel** returns to `input`; **Confirm** calls `handleTip`. |
+| `confirm` | A warning naming the amount, with **Cancel** and **Confirm**. The amount picker and message box are disabled, and **Confirm** is disabled while the form is invalid. | **Cancel** returns to `input`; **Confirm** calls `handleTip`. |
 | `signing` | Picker and message box disabled, button shows "Waiting for signature…". The wallet prompt is open. | `client.tip()` resolves (`success`) or throws (`error`). |
 | `success` | `TipSuccess` replaces the whole form. `tipEvents` is emitted and the amount is saved to `localStorage`. | `onReset` returns to `input` with the last tip amount and an empty message. |
 | `error` | Red banner with the error message and a **Retry** button. | **Retry** (`handleRetry`) returns to `input` and clears the error. |
 
 A rejected wallet prompt, a failed simulation and a failed submission all land
-in `error`. The banner shows `err.message` as thrown; the form does not decode
-it (see [Error taxonomy](#error-taxonomy)).
+in `error`. The submission is wrapped in `describeSubmissionError`, and the banner
+shows the thrown message passed through `describeContractError` (see
+[Error taxonomy](#error-taxonomy)).
 
 #### The $100 confirmation
 
@@ -547,44 +548,23 @@ practice only the custom field reaches it.
 #### Guards that stop a tip being signed
 
 Every guard below must hold before `client.tip()` is called, so before the
-wallet prompt opens. They are checked in two places: `canSubmit` decides
-whether the send button is enabled, and `handleTip` re-checks a subset when it
-runs.
+wallet prompt opens. `formValid` holds all of them except the idle-form check.
+`canSubmit` (`formValid` and `step === "input"`) decides whether the send button
+is enabled, and `handleTip` returns early unless `formValid` still holds, so the
+**Confirm** button cannot skip a guard.
 
 | Guard | Stops the tip when | Where it lives | Checked by |
 |---|---|---|---|
-| Wallet connected | No wallet is connected. The connect prompt replaces the button. | `isConnected` from `useWallet()`; `src/contexts/WalletContext` | `canSubmit`; the `isConnected ? … : …` branch of the CTA. `handleTip` also returns early without `publicKey`. |
-| Valid amount | The amount is not a positive number the SDK accepts. | `amountValid` = `isValidTipAmount(usdcToStroops(amount))` from `@novatip/sdk` | `canSubmit` and `handleTip` |
-| Jar has recipients | `splits` is empty, so the contract would have nobody to pay. The button reads "Jar not configured". | `hasRecipients` in `TipForm.tsx` | `canSubmit` and `handleTip` |
-| Enough balance | The amount is more than the supporter's USDC balance. Skipped while the balance is unknown. | `insufficientBalance`; balance from `getUsdcBalance` in `src/lib/balance.ts` | `canSubmit` only |
-| Message length | The trimmed message is over 280 **bytes** (not characters). | `utf8ByteLength` and `MAX_MESSAGE_BYTES` in `src/lib/tipMessage.ts` | `canSubmit` only |
+| Wallet connected | No wallet is connected. The connect prompt replaces the button. | `isConnected` from `useWallet()`; `src/contexts/WalletContext` | `formValid`; the `isConnected ? … : …` branch of the CTA. `handleTip` also returns early without `publicKey`. |
+| Valid amount | The amount is not a positive number the SDK accepts, or is over the custom tip ceiling. | `amountValid` = `isValidTipAmount(usdcToStroops(amount)) && isWithinTipCeiling(amount)`; `src/lib/tipAmount.ts` | `formValid` (so `canSubmit` and `handleTip`) |
+| Jar has recipients | `splits` is empty, so the contract would have nobody to pay. The button reads "Jar not configured". | `hasRecipients` in `TipForm.tsx` | `formValid` |
+| Enough balance | The amount is more than the supporter's USDC balance. Skipped while the balance is unknown. | `insufficientBalance`; balance from `getUsdcBalance` in `src/lib/balance.ts` | `formValid` |
+| Message length | The trimmed message is over 280 **bytes** (not characters). | `utf8ByteLength` and `MAX_MESSAGE_BYTES` in `src/lib/tipMessage.ts` | `formValid` |
+| Active wallet account | Freighter is on a different account from the connected one. `handleTip` stops with the readable error before any transaction is built. | `assertActiveAccount` in `src/lib/wallet.ts` | `handleTip` only |
 | Idle form | The form is in any step other than `input`, so a second submit cannot start while one is in flight. | `step === "input"` | `canSubmit` only |
 
 Not a blocker, but shown: when a collaborator's share would round to zero,
 `zeroPaidCount` drives a warning in the form. It does not disable the button.
-
-#### Gaps to know about
-
-These are how the code behaves today, not how it is meant to behave. Each is
-a candidate for its own issue.
-
-- **The wrong-account check is not applied to tips.** `TipForm` imports
-  `assertActiveAccount` but never calls it; only `src/lib/jar.ts` does (split
-  saves). `makeSignTransaction(publicKey)` only tells Freighter which address to
-  use; it does not compare it with the active account. A tip signed on the wrong
-  account fails at submission, and `TipForm` shows the raw error rather than the
-  `describeSubmissionError` text. See
-  [Wallet account requirements](#wallet-account-requirements).
-- **The $1000 ceiling is not checked in `TipForm`.** `isWithinTipCeiling`
-  (`MAX_CUSTOM_TIP_USDC`) is imported but unused here. `AmountPicker` uses it to
-  show its own error, and `lastTipAmount.ts` uses it to reject stored values,
-  but `canSubmit` relies on `isValidTipAmount` alone. `tipAmount.ts` notes the
-  real SDK has no upper bound of its own, so the ceiling only holds if the SDK
-  enforces one.
-- **`confirm` re-checks less than `input`.** The amount picker stays enabled in
-  `confirm` (only the message box is disabled), and **Confirm** calls
-  `handleTip`, which skips the balance, message-length and idle-form checks.
-  Changing the amount while the confirmation is open therefore bypasses them.
 
 ## Webhooks
 
@@ -667,6 +647,19 @@ app.post("/novatip", express.raw({ type: "application/json" }), (req, res) => {
 Reject old timestamps to stop replays, and compare with `timingSafeEqual`
 rather than `===` so the check does not leak timing information.
 
+### Automatic disabling
+
+The backend disables a webhook after it fails a set number of consecutive
+automatic deliveries (tip notifications). The number is the backend setting
+`WEBHOOK_AUTO_DISABLE_AFTER`, and its default is `0`, which turns automatic
+disabling off. When it is set and the count is reached, the webhook's badge on
+the Webhooks page changes from `active` to `disabled` and deliveries stop. A
+successful delivery resets the count. Test pings do not count towards it.
+
+To re-enable a webhook, fix the receiver, press **Test** and check that the ping
+is delivered, then click the `disabled` badge to switch it back to `active`.
+Re-enabling resets the failure count and keeps the same secret.
+
 ## Onboarding Flow
 
 1. Connect wallet (Freighter SIWS)
@@ -723,7 +716,7 @@ work. No IE11 or legacy-browser polyfills are included.
 
 The app stores the following keys in `localStorage`. This list is verified
 against the constants in `src/contexts/WalletContext.tsx`, `src/lib/theme.ts`,
-and `src/lib/lastTipAmount.ts`.
+`src/lib/lastTipAmount.ts`, and `src/lib/tipChartPrefs.ts`.
 
 | Key | Contents | Removed by | Sensitive? |
 |---|---|---|---|
@@ -731,12 +724,14 @@ and `src/lib/lastTipAmount.ts`.
 | `novatip_pk` | Connected wallet's public key (Stellar address). Identifies which account is connected for tipping and dashboard access. | Explicit disconnect or any 401 response. | No — public keys are inherently public. |
 | `novatip_theme` | User's explicit theme preference: `"light"`, `"dark"`, or absent (meaning "system"). | Switching back to system preference removes the key. | No. |
 | `novatip_last_tip_amount` | The last amount entered in the tip picker. Pre-fills the amount field on the next visit. | Never removed automatically. Invalid values (non-numeric, exceeds ceiling) are ignored on read. | No. |
+| `novatip_chart_window` | The tip chart's last window in days: `7`, `14` or `30`. The chart opens on it the next visit. | Never removed automatically. Invalid values are ignored on read and the default of 30 days is used. | No. |
+| `novatip_chart_mode` | The tip chart's last view: `"count"` or `"amount"`. | Never removed automatically. Invalid values are ignored on read and the default of `"count"` is used. | No. |
 
 ### Which keys to clear when debugging
 
 - **Stuck session or "unauthorized" loop:** Clear `novatip_jwt`. The next connect
   will generate a fresh session.
-- **Testing a first-time visitor:** Clear all four keys. This resets the app to
+- **Testing a first-time visitor:** Clear all six keys, including `novatip_chart_window` and `novatip_chart_mode`. This resets the app to
   the state of someone who has never connected or visited before.
 - **Freighter account mismatch errors:** Clear `novatip_pk` and `novatip_jwt`,
   then reconnect with the correct account active in Freighter.
@@ -766,7 +761,7 @@ the submission as `txBAD_AUTH`. The app catches this before submitting and shows
 > `Freighter is currently on XXXX…XXXX but this action is for YYYY…YYYY. Switch accounts in Freighter, or reconnect your wallet to use the active one.`
 
 The guard lives in `src/lib/wallet.ts` (`assertActiveAccount`). Split saves call
-it (`src/lib/jar.ts`); `TipForm` does not yet — see
+it (`src/lib/jar.ts`) and so does `TipForm`, before it builds a tip — see
 [TipForm states](#tipform-states).
 
 ### Every split recipient needs a USDC trustline
@@ -1132,7 +1127,7 @@ If tests fail, inspect the failure to determine whether the stub's implementatio
 
 ### State layers
 
-There are three places state can live. Use the right one for the job.
+There are four places state can live. Use the right one for the job.
 
 **`WalletContext` (`src/contexts/WalletContext.tsx`)**
 
@@ -1153,6 +1148,24 @@ connection but never needs a creator JWT.
 Put state here only if it must survive navigation or must be visible to
 unrelated parts of the tree at the same time. Everything else belongs closer to
 the component that uses it.
+
+**`CreatorContext` (`src/contexts/CreatorContext.tsx`)**
+
+The signed-in creator's profile, shared with every dashboard page. The dashboard
+layout is the only place that loads it, so a page should read it with
+`useCreator()` instead of fetching the profile again. `useCreator()` returns
+five values:
+
+| Value | What it is |
+|-------|-----------|
+| `creator` | The creator's profile, or `null` while loading, after a failure, or when signed out |
+| `loading` | True while the profile is being fetched |
+| `error` | Message from the last failed fetch, or `null` |
+| `refresh` | Fetches the profile again. Call it after a change the page did not receive back from the API |
+| `setCreator` | Replaces the profile with one the page already holds, such as the response of a save, so every page sees the update without another request |
+
+`useCreator()` works only inside the dashboard: it throws if it is called
+outside the dashboard layout, so do not use it on public or tip pages.
 
 **Per-component fetching**
 
