@@ -16,6 +16,7 @@
 import { useEffect, useState, useRef, useCallback, useId } from "react";
 import { ApiError, getErrorMessage, analyticsApi } from "@/lib/api";
 import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { cn } from "@/lib/utils";
 import { parseRawAmount, formatRawUsdc } from "@/lib/rawAmount";
 import {
@@ -360,7 +361,7 @@ export function TipChart({ jwt }: TipChartProps) {
       {loading && <div className="h-36 rounded-xl bg-hairline/40 animate-pulse" />}
 
       {/* Error */}
-      {!loading && error && <p className="text-sm text-danger py-4">{error}</p>}
+      {!loading && error && <ErrorPanel message={error} onRetry={() => fetchSeries(window)} />}
 
       {/* Empty state */}
       {!loading && !error && series && activeDays === 0 && (
