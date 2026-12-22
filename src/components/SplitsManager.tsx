@@ -120,6 +120,25 @@ export function SplitsManager({
     setRows((prev) => prev.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
   }
 
+  // Fills the first empty address row when there is one, else appends a row
+  // (unless the recipient cap is already reached).
+  const hasEmptyRow = rows.some((r) => r.to.trim() === "");
+  const canAddWallet = walletMissing && (hasEmptyRow || rows.length < MAX_RECIPIENTS);
+
+  function addMyWallet() {
+    if (!connectedAddress || !canAddWallet) return;
+    setSuccess(false);
+    setUnchanged(false);
+    setConfirmingMissingWallet(false);
+    setRows((prev) => {
+      const empty = prev.findIndex((r) => r.to.trim() === "");
+      if (empty !== -1) {
+        return prev.map((row, i) => (i === empty ? { ...row, to: connectedAddress } : row));
+      }
+      return [...prev, { id: crypto.randomUUID(), to: connectedAddress, bps: "" }];
+    });
+  }
+
   function addRow() {
     setConfirmingMissingWallet(false);
     setRows((prev) => [...prev, { id: crypto.randomUUID(), to: "", bps: "" }]);
@@ -269,6 +288,17 @@ export function SplitsManager({
             disabled={saving || disabled}
           >
             + Add collaborator
+          </Button>
+        )}
+        {walletMissing && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={addMyWallet}
+            disabled={saving || disabled || !canAddWallet}
+          >
+            Add my wallet
           </Button>
         )}
         <Button

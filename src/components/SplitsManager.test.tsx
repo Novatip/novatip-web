@@ -371,3 +371,45 @@ describe("SplitsManager – save results", () => {
     expect(screen.queryByText(/splits saved successfully/i)).not.toBeInTheDocument();
   });
 });
+
+// ── Add my wallet ─────────────────────────────────────────────────────────────
+
+describe("SplitsManager – add my wallet", () => {
+  it("fills an empty row with the connected wallet", async () => {
+    const user = userEvent.setup();
+    setup([{ to: "", bps: 10_000 }], undefined, VALID_ADDR_2);
+
+    await user.click(screen.getByRole("button", { name: /add my wallet/i }));
+
+    expect(screen.getByRole("textbox", { name: /recipient 1 address/i })).toHaveValue(VALID_ADDR_2);
+    expect(screen.queryByRole("button", { name: /add my wallet/i })).not.toBeInTheDocument();
+  });
+
+  it("adds a new row when every row already has an address", async () => {
+    const user = userEvent.setup();
+    setup(SOLO_SPLIT, undefined, VALID_ADDR_2);
+
+    await user.click(screen.getByRole("button", { name: /add my wallet/i }));
+
+    expect(screen.getAllByRole("textbox", { name: /address$/i })).toHaveLength(2);
+    expect(screen.getByRole("textbox", { name: /recipient 2 address/i })).toHaveValue(VALID_ADDR_2);
+  });
+
+  it("is not shown when the wallet is listed or unknown", () => {
+    const { unmount } = render(
+      <SplitsManager initial={SOLO_SPLIT} onSave={vi.fn()} connectedAddress={VALID_ADDR_1} />,
+    );
+    expect(screen.queryByRole("button", { name: /add my wallet/i })).not.toBeInTheDocument();
+    unmount();
+
+    render(<SplitsManager initial={SOLO_SPLIT} onSave={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: /add my wallet/i })).not.toBeInTheDocument();
+  });
+
+  it("is disabled at the 20 recipient limit", () => {
+    const rows = Array.from({ length: 20 }, () => ({ to: VALID_ADDR_1, bps: 500 }));
+    setup(rows, undefined, VALID_ADDR_2);
+
+    expect(screen.getByRole("button", { name: /add my wallet/i })).toBeDisabled();
+  });
+});
