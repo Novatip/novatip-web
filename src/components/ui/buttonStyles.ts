@@ -9,8 +9,8 @@ export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
 
 export const buttonVariants: Record<ButtonVariant, string> = {
-  // text-white is intentional on primary — it sits on brand-500 in both themes.
-  primary: "bg-brand-500 hover:bg-brand-600 text-white shadow-lg shadow-brand-500/20",
+  // text-white is intentional on primary — brand-700 gives it 5.9:1 in both themes.
+  primary: "bg-brand-700 hover:bg-brand-800 text-white shadow-lg shadow-brand-500/20",
   secondary: "bg-surface-strong hover:bg-hairline text-fg border border-hairline-strong",
   ghost: "hover:bg-surface-strong text-fg-muted hover:text-fg",
   danger: "bg-danger/20 hover:bg-danger/30 text-danger border border-danger/30",

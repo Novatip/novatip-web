@@ -35,13 +35,14 @@ export default function SplitsPage() {
    */
   async function handleSave(splits: Split[]) {
     if (!jwt || !creator || !publicKey) return;
-    await syncJarToChain({
+    const syncResult = await syncJarToChain({
       owner: publicKey,
       jarId: creator.jarId,
       splits,
     });
     const result = await creatorApi.updateSplits(jwt, splits);
     setCreator(result.creator);
+    return syncResult;
   }
 
   return (

@@ -16,6 +16,7 @@ import { render, screen, cleanup, fireEvent, act } from "@testing-library/react"
 const mocks = vi.hoisted(() => ({
   checkSlug: vi.fn(),
   readJar: vi.fn(),
+  claim: vi.fn(),
 }));
 
 vi.mock("@/lib/api", () => {
@@ -30,7 +31,7 @@ vi.mock("@/lib/api", () => {
   }
   return {
     ApiError,
-    creatorApi: { checkSlug: mocks.checkSlug, claim: vi.fn() },
+    creatorApi: { checkSlug: mocks.checkSlug, claim: mocks.claim },
   };
 });
 
@@ -127,5 +128,78 @@ describe("SlugStep – reserved slugs", () => {
     expect(mocks.checkSlug).toHaveBeenCalledTimes(1);
     expect(screen.queryByText("Reserved")).not.toBeInTheDocument();
     expect(screen.getByText(/available/i)).toBeInTheDocument();
+  });
+});
+
+describe("SlugStep – claim error", () => {
+  it("announces a failed claim and clears it when the slug changes", async () => {
+    mocks.checkSlug.mockResolvedValue({ available: true });
+    mocks.claim.mockRejectedValue(new Error("Slug already claimed"));
+    render(<SlugStep jwt="jwt" onNext={vi.fn()} />);
+
+    await typeSlug("ada");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /claim @ada/i }));
+    });
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Slug already claimed");
+
+    await typeSlug("adam");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    mocks.claim.mockRejectedValue(new Error("Still failing"));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /claim @adam/i }));
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent("Still failing");
+  });
+});
+
+describe("SlugStep – optional profile fields", () => {
+  async function claim() {
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /claim @ada/i }));
+    });
+  }
+
+  it("sends display name and bio to the claim call when filled", async () => {
+    mocks.checkSlug.mockResolvedValue({ available: true });
+    mocks.claim.mockResolvedValue({});
+    const onNext = vi.fn();
+    render(<SlugStep jwt="jwt" onNext={onNext} />);
+
+    await typeSlug("ada");
+    fireEvent.change(screen.getByLabelText(/display name/i), { target: { value: " Ada " } });
+    fireEvent.change(screen.getByLabelText(/^bio/i), { target: { value: "Writes code" } });
+    await claim();
+
+    expect(mocks.claim).toHaveBeenCalledWith("jwt", {
+      slug: "ada",
+      jarId: "@ada",
+      displayName: "Ada",
+      bio: "Writes code",
+    });
+    expect(onNext).toHaveBeenCalledWith("ada");
+  });
+
+  it("omits both fields when they are left empty", async () => {
+    mocks.checkSlug.mockResolvedValue({ available: true });
+    mocks.claim.mockResolvedValue({});
+    render(<SlugStep jwt="jwt" onNext={vi.fn()} />);
+
+    await typeSlug("ada");
+    await claim();
+
+    expect(mocks.claim).toHaveBeenCalledWith("jwt", { slug: "ada", jarId: "@ada" });
+  });
+
+  it("caps display name at 80 and bio at 300 characters", () => {
+    render(<SlugStep jwt="jwt" onNext={vi.fn()} />);
+
+    fireEvent.change(screen.getByLabelText(/display name/i), { target: { value: "x".repeat(100) } });
+    fireEvent.change(screen.getByLabelText(/^bio/i), { target: { value: "y".repeat(400) } });
+
+    expect(screen.getByLabelText(/display name/i)).toHaveValue("x".repeat(80));
+    expect(screen.getByLabelText(/^bio/i)).toHaveValue("y".repeat(300));
   });
 });

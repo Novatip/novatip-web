@@ -10,15 +10,16 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useWallet } from "@/contexts/WalletContext";
-import { analyticsApi, ApiError, RECENT_TIPS_MAX_LIMIT } from "@/lib/api";
+import { analyticsApi, creatorApi, ApiError, RECENT_TIPS_MAX_LIMIT } from "@/lib/api";
 import { shortenAddress } from "@novatip/sdk";
 import { formatRawUsdc } from "@/lib/rawAmount";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { TimeAgo } from "@/components/ui/TimeAgo";
 import { cn } from "@/lib/utils";
 import { timeAgo } from "@/lib/time";
-import { getExplorerUrl } from "@/lib/explorer";
+import { getExplorerUrl, getTxExplorerUrl } from "@/lib/explorer";
 
 /**
  * One message cell. A message is truncated to a single line by default; the
@@ -26,7 +27,15 @@ import { getExplorerUrl } from "@/lib/explorer";
  * click, Enter or Space — a native button, so touch and keyboard users can
  * read it too.
  */
-function MessageCell({ message }: { message: string }) {
+function MessageCell({
+  message,
+  hidden,
+  onToggleHidden,
+}: {
+  message: string;
+  hidden: boolean;
+  onToggleHidden: () => void;
+}) {
   const [expanded, setExpanded] = useState(false);
 
   if (!message) {
@@ -52,6 +61,14 @@ function MessageCell({ message }: { message: string }) {
       >
         {message}
       </button>
+      <button
+        type="button"
+        onClick={onToggleHidden}
+        className="text-xs text-fg-subtle hover:text-accent underline"
+      >
+        {hidden ? "Unhide" : "Hide"}
+      </button>
+      {hidden && <span className="ml-2 text-xs text-fg-faint">Hidden from your page</span>}
     </span>
   );
 }
@@ -88,6 +105,24 @@ interface Tip {
   amount: string;
   message: string;
   ledgerAt: string;
+  messageHidden?: boolean;
+  txHash?: string;
+}
+
+/** Link to the tip's transaction; nothing without a hash or an explorer page. */
+function TxLink({ txHash }: { txHash?: string }) {
+  const url = txHash ? getTxExplorerUrl(txHash) : null;
+  if (!url) return null;
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="block text-xs text-fg-subtle hover:text-accent underline decoration-dotted"
+    >
+      View transaction
+    </a>
+  );
 }
 
 // Every request asks for one page, never the running total, so it stays
@@ -150,7 +185,16 @@ export default function HistoryPage() {
           // Only announce for appended pages; the first page is already
           // conveyed by the page itself loading.
           if (offset > 0) {
-            setAnnouncement(added === 1 ? "1 more tip loaded." : `${added} more tips loaded.`);
+            // The running total keeps consecutive announcements different, so
+            // the live region changes and is read out every time.
+            const total = next.length;
+            setAnnouncement(
+              added === 0
+                ? "No more tips to load."
+                : added === 1
+                  ? `1 more tip loaded. ${total} tips shown.`
+                  : `${added} more tips loaded. ${total} tips shown.`,
+            );
           }
         })
         .catch((e: unknown) => {
@@ -187,6 +231,28 @@ export default function HistoryPage() {
     };
   }, [fetchPage]);
 
+  const [hideError, setHideError] = useState<string | null>(null);
+
+  function setHidden(id: string, hidden: boolean) {
+    const next = tipsRef.current.map((t) => (t.id === id ? { ...t, messageHidden: hidden } : t));
+    tipsRef.current = next;
+    setTips(next);
+  }
+
+  // Shown straight away and put back if the backend refuses.
+  async function toggleHidden(tip: Tip) {
+    if (!jwt) return;
+    const hidden = !tip.messageHidden;
+    setHideError(null);
+    setHidden(tip.id, hidden);
+    try {
+      await creatorApi.setMessageHidden(jwt, tip.id, hidden);
+    } catch {
+      setHidden(tip.id, !hidden);
+      setHideError(`Couldn't ${hidden ? "hide" : "unhide"} the message. Try again.`);
+    }
+  }
+
   function loadMore() {
     if (loading) return;
     fetchPage(tips.length);
@@ -212,10 +278,12 @@ export default function HistoryPage() {
       </p>
 
       {/* Error */}
-      {error && (
-        <div role="alert" className="rounded-xl bg-danger/10 border border-danger/20 px-4 py-3">
-          <p className="text-sm text-danger">{error}</p>
-        </div>
+      {error && <ErrorPanel message={error} onRetry={() => fetchPage(0)} retrying={loading} />}
+
+      {hideError && (
+        <p role="alert" className="text-sm text-danger">
+          {hideError}
+        </p>
       )}
 
       {/* Table */}
@@ -284,15 +352,19 @@ export default function HistoryPage() {
                   </span>
 
                   {/* Message */}
-                  <MessageCell message={tip.message} />
+                  <MessageCell
+                    message={tip.message}
+                    hidden={!!tip.messageHidden}
+                    onToggleHidden={() => void toggleHidden(tip)}
+                  />
 
                   {/* Time */}
-                  <TimeAgo
-                    iso={tip.ledgerAt}
-                    className="col-span-2 text-right text-xs text-fg-faint"
-                  >
-                    {timeAgo(tip.ledgerAt)}
-                  </TimeAgo>
+                  <span role="cell" className="col-span-2 text-right">
+                    <TimeAgo iso={tip.ledgerAt} className="text-xs text-fg-faint">
+                      {timeAgo(tip.ledgerAt)}
+                    </TimeAgo>
+                    <TxLink txHash={tip.txHash} />
+                  </span>
                 </div>
               ))}
             </div>
