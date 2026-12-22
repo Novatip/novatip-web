@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Account change banner that warns when the active Freighter account changes while signed in
+- Split equally button on the splits editor
+- Site footer shown on every page
+- Hide and unhide for history rows, with links to each transaction (none on the local network)
+- Retry panel when the tip chart fails to load
 - PNG icons (192, 512, maskable 512 and 180 Apple touch) for the web app manifest and iOS home screen
 - Next.js 15 App Router frontend for Novatip tipping platform
 - Freighter wallet integration via @novatip/sdk for Stellar blockchain
@@ -36,6 +41,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Validated required environment variables at build time to catch configuration errors early
 
 ### Fixed
+- Primary button and dim text colours now meet 4.5:1 contrast in both themes
+- Address copy button returns to idle after a failed copy
+- Overview cards show a dash instead of zero when the totals request fails
+- Failed history loads show Retry, and the QR card's tip link wraps in print
 - Badge `usdc` variant now uses `usdc-fg` / `usdc-border` theme tokens instead of raw `blue-300` / `blue-500` palette classes; appearance is unchanged in both themes.
 - Restored the avatar and analytics chart implementations, including Unicode initials, UTC dates, and exact earnings totals, after duplicate code broke typechecking.
 - Corrected the robots metadata configuration, backend connection context import, and recipient address formatting callback.
