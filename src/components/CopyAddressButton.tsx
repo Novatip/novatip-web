@@ -8,7 +8,8 @@
  * Shared by every list that shows a shortened address.
  */
 
-import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
+import { useEffect } from "react";
+import { COPIED_RESET_DELAY, useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { cn } from "@/lib/utils";
 
 interface CopyAddressButtonProps {
@@ -17,7 +18,14 @@ interface CopyAddressButtonProps {
 }
 
 export function CopyAddressButton({ address }: CopyAddressButtonProps) {
-  const { copied, failed, copy } = useCopyToClipboard();
+  const { copied, failed, copy, reset } = useCopyToClipboard();
+
+  // A failed copy has no manual fallback here, so go back to idle by itself.
+  useEffect(() => {
+    if (!failed) return;
+    const timer = setTimeout(reset, COPIED_RESET_DELAY);
+    return () => clearTimeout(timer);
+  }, [failed, reset]);
 
   return (
     <button

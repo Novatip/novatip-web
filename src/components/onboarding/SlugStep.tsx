@@ -55,6 +55,13 @@ export function SlugStep({ jwt, onNext }: SlugStepProps) {
   const slugReserved = slugValid && isReservedSlug(slug);
   const slugCheckable = slugValid && !slugReserved;
 
+  // /onboarding?slug=alice (from the not-found page) fills the name in. A value
+  // that is not a valid slug is ignored.
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("slug")?.trim().toLowerCase();
+    if (wanted && isValidSlug(wanted)) setSlug(wanted);
+  }, []);
+
   // Debounced availability check
   useEffect(() => {
     setCheckFailed(false);
