@@ -647,6 +647,19 @@ app.post("/novatip", express.raw({ type: "application/json" }), (req, res) => {
 Reject old timestamps to stop replays, and compare with `timingSafeEqual`
 rather than `===` so the check does not leak timing information.
 
+### Automatic disabling
+
+The backend disables a webhook after it fails a set number of consecutive
+automatic deliveries (tip notifications). The number is the backend setting
+`WEBHOOK_AUTO_DISABLE_AFTER`, and its default is `0`, which turns automatic
+disabling off. When it is set and the count is reached, the webhook's badge on
+the Webhooks page changes from `active` to `disabled` and deliveries stop. A
+successful delivery resets the count. Test pings do not count towards it.
+
+To re-enable a webhook, fix the receiver, press **Test** and check that the ping
+is delivered, then click the `disabled` badge to switch it back to `active`.
+Re-enabling resets the failure count and keeps the same secret.
+
 ## Onboarding Flow
 
 1. Connect wallet (Freighter SIWS)
