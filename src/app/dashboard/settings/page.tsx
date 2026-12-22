@@ -13,6 +13,9 @@
 import { useWallet } from "@/contexts/WalletContext";
 import { useCreator } from "@/contexts/CreatorContext";
 import { getTipUrl } from "@/lib/tipUrl";
+import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
+import { Button } from "@/components/ui/Button";
+import { CopyFallback } from "@/components/CopyFallback";
 import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
 import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { NotificationPreferences } from "@/components/NotificationPreferences";
@@ -22,6 +25,8 @@ import { SlugRenameCard } from "@/components/settings/SlugRenameCard";
 export default function SettingsPage() {
   const { jwt } = useWallet();
   const { creator, loading, error: loadError, refresh, setCreator } = useCreator();
+  const { copied, failed, copy, reset } = useCopyToClipboard();
+  const tipUrl = creator ? getTipUrl(creator.slug) : "";
 
   return (
     <div className="flex flex-col gap-6 animate-fade-in max-w-2xl">
@@ -67,9 +72,23 @@ export default function SettingsPage() {
         {loading ? (
           <div className="h-5 w-48 rounded bg-hairline animate-pulse" />
         ) : creator ? (
-          <p className="text-sm text-fg-subtle font-mono">
-            {getTipUrl(creator.slug).replace(/^https?:\/\//, "")}
-          </p>
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm text-fg-subtle font-mono truncate">
+                {tipUrl.replace(/^https?:\/\//, "")}
+              </p>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => void copy(tipUrl)}
+                aria-label="Copy tip link"
+              >
+                {failed ? "Failed" : copied ? "Copied!" : "Copy"}
+              </Button>
+            </div>
+            {failed && <CopyFallback text={tipUrl} onDismiss={reset} noun="tip link" />}
+          </div>
         ) : null}
       </Card>
 
