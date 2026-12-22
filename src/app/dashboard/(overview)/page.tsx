@@ -83,7 +83,7 @@ export default function DashboardPage() {
             </LinkButton>
           )}
         </div>
-        {creator && <JarStatusBanner jarId={creator.jarId} />}
+        {creator && <JarStatusBanner jarId={creator.jarId} splits={creator.splits} />}
       </div>
 
       {/* Error */}

@@ -527,14 +527,15 @@ stateDiagram-v2
 | State | What the user sees | Leaves when |
 |---|---|---|
 | `input` | Amount picker, message box, send button. Without a connected wallet the button is replaced by a connect prompt. | The send button is clicked (`handleCtaClick`). |
-| `confirm` | A warning naming the amount, with **Cancel** and **Confirm**. The message box is disabled. | **Cancel** returns to `input`; **Confirm** calls `handleTip`. |
+| `confirm` | A warning naming the amount, with **Cancel** and **Confirm**. The amount picker and message box are disabled, and **Confirm** is disabled while the form is invalid. | **Cancel** returns to `input`; **Confirm** calls `handleTip`. |
 | `signing` | Picker and message box disabled, button shows "Waiting for signature…". The wallet prompt is open. | `client.tip()` resolves (`success`) or throws (`error`). |
 | `success` | `TipSuccess` replaces the whole form. `tipEvents` is emitted and the amount is saved to `localStorage`. | `onReset` returns to `input` with the last tip amount and an empty message. |
 | `error` | Red banner with the error message and a **Retry** button. | **Retry** (`handleRetry`) returns to `input` and clears the error. |
 
 A rejected wallet prompt, a failed simulation and a failed submission all land
-in `error`. The banner shows `err.message` as thrown; the form does not decode
-it (see [Error taxonomy](#error-taxonomy)).
+in `error`. The submission is wrapped in `describeSubmissionError`, and the banner
+shows the thrown message passed through `describeContractError` (see
+[Error taxonomy](#error-taxonomy)).
 
 #### The $100 confirmation
 
@@ -547,44 +548,23 @@ practice only the custom field reaches it.
 #### Guards that stop a tip being signed
 
 Every guard below must hold before `client.tip()` is called, so before the
-wallet prompt opens. They are checked in two places: `canSubmit` decides
-whether the send button is enabled, and `handleTip` re-checks a subset when it
-runs.
+wallet prompt opens. `formValid` holds all of them except the idle-form check.
+`canSubmit` (`formValid` and `step === "input"`) decides whether the send button
+is enabled, and `handleTip` returns early unless `formValid` still holds, so the
+**Confirm** button cannot skip a guard.
 
 | Guard | Stops the tip when | Where it lives | Checked by |
 |---|---|---|---|
-| Wallet connected | No wallet is connected. The connect prompt replaces the button. | `isConnected` from `useWallet()`; `src/contexts/WalletContext` | `canSubmit`; the `isConnected ? … : …` branch of the CTA. `handleTip` also returns early without `publicKey`. |
-| Valid amount | The amount is not a positive number the SDK accepts. | `amountValid` = `isValidTipAmount(usdcToStroops(amount))` from `@novatip/sdk` | `canSubmit` and `handleTip` |
-| Jar has recipients | `splits` is empty, so the contract would have nobody to pay. The button reads "Jar not configured". | `hasRecipients` in `TipForm.tsx` | `canSubmit` and `handleTip` |
-| Enough balance | The amount is more than the supporter's USDC balance. Skipped while the balance is unknown. | `insufficientBalance`; balance from `getUsdcBalance` in `src/lib/balance.ts` | `canSubmit` only |
-| Message length | The trimmed message is over 280 **bytes** (not characters). | `utf8ByteLength` and `MAX_MESSAGE_BYTES` in `src/lib/tipMessage.ts` | `canSubmit` only |
+| Wallet connected | No wallet is connected. The connect prompt replaces the button. | `isConnected` from `useWallet()`; `src/contexts/WalletContext` | `formValid`; the `isConnected ? … : …` branch of the CTA. `handleTip` also returns early without `publicKey`. |
+| Valid amount | The amount is not a positive number the SDK accepts, or is over the custom tip ceiling. | `amountValid` = `isValidTipAmount(usdcToStroops(amount)) && isWithinTipCeiling(amount)`; `src/lib/tipAmount.ts` | `formValid` (so `canSubmit` and `handleTip`) |
+| Jar has recipients | `splits` is empty, so the contract would have nobody to pay. The button reads "Jar not configured". | `hasRecipients` in `TipForm.tsx` | `formValid` |
+| Enough balance | The amount is more than the supporter's USDC balance. Skipped while the balance is unknown. | `insufficientBalance`; balance from `getUsdcBalance` in `src/lib/balance.ts` | `formValid` |
+| Message length | The trimmed message is over 280 **bytes** (not characters). | `utf8ByteLength` and `MAX_MESSAGE_BYTES` in `src/lib/tipMessage.ts` | `formValid` |
+| Active wallet account | Freighter is on a different account from the connected one. `handleTip` stops with the readable error before any transaction is built. | `assertActiveAccount` in `src/lib/wallet.ts` | `handleTip` only |
 | Idle form | The form is in any step other than `input`, so a second submit cannot start while one is in flight. | `step === "input"` | `canSubmit` only |
 
 Not a blocker, but shown: when a collaborator's share would round to zero,
 `zeroPaidCount` drives a warning in the form. It does not disable the button.
-
-#### Gaps to know about
-
-These are how the code behaves today, not how it is meant to behave. Each is
-a candidate for its own issue.
-
-- **The wrong-account check is not applied to tips.** `TipForm` imports
-  `assertActiveAccount` but never calls it; only `src/lib/jar.ts` does (split
-  saves). `makeSignTransaction(publicKey)` only tells Freighter which address to
-  use; it does not compare it with the active account. A tip signed on the wrong
-  account fails at submission, and `TipForm` shows the raw error rather than the
-  `describeSubmissionError` text. See
-  [Wallet account requirements](#wallet-account-requirements).
-- **The $1000 ceiling is not checked in `TipForm`.** `isWithinTipCeiling`
-  (`MAX_CUSTOM_TIP_USDC`) is imported but unused here. `AmountPicker` uses it to
-  show its own error, and `lastTipAmount.ts` uses it to reject stored values,
-  but `canSubmit` relies on `isValidTipAmount` alone. `tipAmount.ts` notes the
-  real SDK has no upper bound of its own, so the ceiling only holds if the SDK
-  enforces one.
-- **`confirm` re-checks less than `input`.** The amount picker stays enabled in
-  `confirm` (only the message box is disabled), and **Confirm** calls
-  `handleTip`, which skips the balance, message-length and idle-form checks.
-  Changing the amount while the confirmation is open therefore bypasses them.
 
 ## Webhooks
 
@@ -766,7 +746,7 @@ the submission as `txBAD_AUTH`. The app catches this before submitting and shows
 > `Freighter is currently on XXXX…XXXX but this action is for YYYY…YYYY. Switch accounts in Freighter, or reconnect your wallet to use the active one.`
 
 The guard lives in `src/lib/wallet.ts` (`assertActiveAccount`). Split saves call
-it (`src/lib/jar.ts`); `TipForm` does not yet — see
+it (`src/lib/jar.ts`) and so does `TipForm`, before it builds a tip — see
 [TipForm states](#tipform-states).
 
 ### Every split recipient needs a USDC trustline
