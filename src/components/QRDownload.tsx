@@ -114,7 +114,9 @@ export function QRDownload({ slug, pngUrl, className }: QRDownloadProps) {
 
       {/* Tip URL display */}
       <div className="flex items-center gap-2 rounded-xl bg-surface-strong border border-hairline px-4 py-2.5 w-full max-w-xs">
-        <span className="flex-1 text-xs text-fg-subtle font-mono truncate">{tipUrl}</span>
+        <span className="flex-1 text-xs text-fg-subtle font-mono truncate print:whitespace-normal print:break-all print:overflow-visible">
+          {tipUrl}
+        </span>
         <button
           type="button"
           onClick={handleCopy}
