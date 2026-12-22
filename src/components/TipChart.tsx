@@ -5,7 +5,7 @@
  *
  * SVG area chart for the daily tip time series.
  *
- * - Window selector: 7 / 14 / 30 days (default 30).
+ * - Window selector: 7 / 14 / 30 / 90 days (default 30).
  * - Fetches from analyticsApi.timeSeries on mount and window change.
  * - Handles empty series and zero-activity days without collapsing.
  * - Renders in both light and dark themes via CSS custom properties
@@ -39,7 +39,7 @@ interface DataPoint {
   amountRaw: string; // raw stroops string
 }
 
-type Window = 7 | 14 | 30;
+type Window = 7 | 14 | 30 | 90;
 type Mode = "count" | "amount";
 
 /** Format "YYYY-MM-DD" → short month + day, e.g. "Jun 3" */
@@ -211,6 +211,7 @@ const WINDOWS: { label: string; value: Window }[] = [
   { label: "7d", value: 7 },
   { label: "14d", value: 14 },
   { label: "30d", value: 30 },
+  { label: "90d", value: 90 },
 ];
 
 export function TipChart({ jwt }: TipChartProps) {
