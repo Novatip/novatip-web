@@ -8,11 +8,15 @@
 import { useState, useEffect, useId } from "react";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
+import { Input } from "@/components/ui/Input";
 import { ApiError, creatorApi } from "@/lib/api";
 import { jarIdForSlug, readJar } from "@/lib/jar";
 import { useWallet } from "@/contexts/WalletContext";
 import { getTipUrl } from "@/lib/tipUrl";
 import { isReservedSlug, isValidSlug } from "@/lib/slug";
+
+const DISPLAY_NAME_MAX = 80;
+const BIO_MAX = 300;
 
 interface SlugStepProps {
   jwt: string;
@@ -42,6 +46,8 @@ export function SlugStep({ jwt, onNext }: SlugStepProps) {
   const { publicKey } = useWallet();
   const hintId = useId();
   const [slug, setSlug] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [bio, setBio] = useState("");
   const [available, setAvailable] = useState<boolean | null>(null);
   const [onChain, setOnChain] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -111,7 +117,14 @@ export function SlugStep({ jwt, onNext }: SlugStepProps) {
         setOnChain(true);
         return;
       }
-      await creatorApi.claim(jwt, { slug, jarId: `@${slug}` });
+      const name = displayName.trim();
+      const about = bio.trim();
+      await creatorApi.claim(jwt, {
+        slug,
+        jarId: `@${slug}`,
+        ...(name ? { displayName: name } : {}),
+        ...(about ? { bio: about } : {}),
+      });
       onNext(slug);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to claim slug.");
@@ -194,6 +207,44 @@ export function SlugStep({ jwt, onNext }: SlugStepProps) {
             </button>
           </p>
         )}
+      </div>
+
+      <div>
+        <Input
+          label="Display name (optional)"
+          type="text"
+          placeholder="Your name or handle"
+          value={displayName}
+          onChange={(e) => setDisplayName(e.target.value.slice(0, DISPLAY_NAME_MAX))}
+          maxLength={DISPLAY_NAME_MAX}
+          disabled={saving}
+          autoComplete="off"
+        />
+        <p className="text-xs text-fg-faint mt-1 text-right">
+          {displayName.length} / {DISPLAY_NAME_MAX}
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="slug-step-bio" className="text-sm font-medium text-fg-muted">
+          Bio (optional)
+        </label>
+        <textarea
+          id="slug-step-bio"
+          rows={3}
+          placeholder="Tell supporters a bit about yourself…"
+          value={bio}
+          onChange={(e) => setBio(e.target.value.slice(0, BIO_MAX))}
+          maxLength={BIO_MAX}
+          disabled={saving}
+          className="w-full rounded-xl bg-surface-strong border border-hairline px-4 py-2.5
+                     text-fg placeholder:text-fg-dim text-sm resize-none
+                     focus:outline-none focus:ring-2 focus:ring-brand-500/50 transition-all
+                     disabled:opacity-50"
+        />
+        <p className="text-xs text-fg-faint text-right">
+          {bio.length} / {BIO_MAX}
+        </p>
       </div>
 
       {error && <p className="text-sm text-danger">{error}</p>}
