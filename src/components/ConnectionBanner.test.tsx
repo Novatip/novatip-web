@@ -9,7 +9,7 @@
  *   - Hides again after a success is emitted
  */
 
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, act } from "@testing-library/react";
 import { ConnectionProvider } from "@/contexts/ConnectionContext";
 import { emitConnectionFailure, emitConnectionSuccess } from "@/lib/connectionEvents";
@@ -49,5 +49,26 @@ describe("ConnectionBanner", () => {
     act(() => emitConnectionSuccess());
 
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+});
+
+describe("ConnectionBanner – offline", () => {
+  it("follows the offline and online events", () => {
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+    renderBanner();
+
+    onLine.mockReturnValue(false);
+    act(() => {
+      window.dispatchEvent(new Event("offline"));
+    });
+    expect(screen.getByRole("status")).toHaveTextContent(/you are offline/i);
+
+    onLine.mockReturnValue(true);
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    onLine.mockRestore();
   });
 });
