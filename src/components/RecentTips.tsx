@@ -193,6 +193,7 @@ export function RecentTips({ jwt, limit = 20 }: RecentTipsProps) {
 
   const fastUntilRef = useRef<number | null>(null);
   const previousIndexedIdsRef = useRef<Set<string> | null>(null);
+  const announcedTotalRef = useRef(0);
   const [announcement, setAnnouncement] = useState("");
 
   const fetchTips = useCallback(() => {
@@ -205,7 +206,12 @@ export function RecentTips({ jwt, limit = 20 }: RecentTipsProps) {
         if (previousIndexedIdsRef.current !== null) {
           const newCount = fresh.filter((t) => !previousIndexedIdsRef.current!.has(t.id)).length;
           if (newCount > 0) {
-            setAnnouncement(`${newCount} new tip${newCount !== 1 ? "s" : ""} received`);
+            // The running total makes each announcement differ from the last,
+            // so the live region changes and is read out every time.
+            announcedTotalRef.current += newCount;
+            setAnnouncement(
+              `${newCount} new tip${newCount !== 1 ? "s" : ""} received (${announcedTotalRef.current} this session)`,
+            );
           }
         }
         previousIndexedIdsRef.current = new Set(fresh.map((t) => t.id));
