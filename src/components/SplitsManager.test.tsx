@@ -345,3 +345,29 @@ describe("SplitsManager – split equally", () => {
     expect(screen.getByText(/10,000 \/ 10,000 bps/)).toBeInTheDocument();
   });
 });
+
+// ── Save results ──────────────────────────────────────────────────────────────
+
+describe("SplitsManager – save results", () => {
+  it.each(["created", "updated"] as const)(
+    "keeps the success message for a %s jar",
+    async (result) => {
+      const user = userEvent.setup();
+      render(<SplitsManager initial={SOLO_SPLIT} onSave={vi.fn(async () => result)} />);
+      await user.click(screen.getByRole("button", { name: /save collaborator splits/i }));
+      await waitFor(() => {
+        expect(screen.getByRole("status")).toHaveTextContent("Splits saved successfully!");
+      });
+    },
+  );
+
+  it("shows its own message when nothing changed on-chain", async () => {
+    const user = userEvent.setup();
+    render(<SplitsManager initial={SOLO_SPLIT} onSave={vi.fn(async () => "unchanged" as const)} />);
+    await user.click(screen.getByRole("button", { name: /save collaborator splits/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent("No changes to save on-chain.");
+    });
+    expect(screen.queryByText(/splits saved successfully/i)).not.toBeInTheDocument();
+  });
+});
