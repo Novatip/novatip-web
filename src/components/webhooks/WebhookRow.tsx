@@ -159,11 +159,13 @@ export function WebhookRow({
           Remove
         </Button>
       </div>
-      {pingResult && (
-        <p className={`text-xs ${pingResult.success ? "text-success" : "text-danger"}`}>
-          {pingResult.message}
-        </p>
-      )}
+      <div role="status" aria-live="polite">
+        {pingResult && (
+          <p className={`text-xs ${pingResult.success ? "text-success" : "text-danger"}`}>
+            {pingResult.message}
+          </p>
+        )}
+      </div>
 
       {expanded && (
         <div className="ml-8 mt-2 rounded-lg bg-surface-strong border border-hairline p-3">
