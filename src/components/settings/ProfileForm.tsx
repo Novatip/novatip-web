@@ -74,6 +74,8 @@ export function ProfileForm({ jwt, creator, onUpdate, disabled = false }: Profil
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [profileSaved, setProfileSaved] = useState(false);
+  // Set after saving a changed address, so the creator knows to confirm it.
+  const [confirmEmail, setConfirmEmail] = useState<string | null>(null);
 
   // Fill the form once the profile arrives, keyed on creator.id so a later save
   // which replaces the creator prop doesn't overwrite unsaved edits.
@@ -141,9 +143,13 @@ export function ProfileForm({ jwt, creator, onUpdate, disabled = false }: Profil
     setTouched({ displayName: true, bio: true, avatarUrl: true, email: true });
     if (profileSaving || profileHasErrors || disabled) return;
 
+    const nextEmail = email.trim();
+    const emailChanged = !!nextEmail && nextEmail !== (creator.email ?? "");
+
     setProfileSaving(true);
     setProfileError(null);
     setProfileSaved(false);
+    setConfirmEmail(null);
 
     try {
       // Send null for cleared fields so they are explicitly removed on the backend.
@@ -162,6 +168,7 @@ export function ProfileForm({ jwt, creator, onUpdate, disabled = false }: Profil
       setAvatarPreviewUrl(r.creator.avatarUrl ?? "");
       setEmail(r.creator.email ?? "");
       setProfileSaved(true);
+      setConfirmEmail(emailChanged ? nextEmail : null);
       setTouched({ displayName: false, bio: false, avatarUrl: false, email: false });
     } catch (e: unknown) {
       setProfileError(e instanceof Error ? e.message : "Failed to save profile.");
@@ -287,7 +294,7 @@ export function ProfileForm({ jwt, creator, onUpdate, disabled = false }: Profil
               }}
               onBlur={() => touchProfileField("email")}
               error={profileErrors.email}
-              hint="Get an email on every tip. Leave blank to turn notifications off."
+              hint="Get an email on every tip. A new address must be confirmed. Leave blank to turn notifications off."
               disabled={profileSaving || disabled}
               autoComplete="off"
             />
@@ -295,17 +302,22 @@ export function ProfileForm({ jwt, creator, onUpdate, disabled = false }: Profil
 
           {/* Save error */}
           {profileError && (
-            <div className="rounded-xl bg-danger/10 border border-danger/20 px-4 py-3">
+            <div role="alert" className="rounded-xl bg-danger/10 border border-danger/20 px-4 py-3">
               <p className="text-sm text-danger">{profileError}</p>
             </div>
           )}
 
           {/* Success */}
           {profileSaved && (
-            <div className="rounded-xl bg-success/10 border border-success/20 px-4 py-3">
+            <div role="status" className="rounded-xl bg-success/10 border border-success/20 px-4 py-3">
               <p className="text-sm text-success">
                 Profile saved — your tip page reflects the changes.
               </p>
+              {confirmEmail && (
+                <p className="text-sm text-success mt-1">
+                  Check your inbox at {confirmEmail} to confirm this address.
+                </p>
+              )}
             </div>
           )}
 

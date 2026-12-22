@@ -32,7 +32,7 @@ function indexedTip(over: Partial<IndexedTip> = {}): IndexedTip {
     fromAddress: ADDRESS,
     amount: "20000000", // 2 USDC in stroops
     message: "",
-    ledgerAt: "2026-10-01T00:00:00Z",
+    ledgerAt: new Date().toISOString(),
     ...over,
   };
 }
@@ -66,6 +66,51 @@ describe("isMatch", () => {
 
   it("does not match on an unparseable indexed amount", () => {
     expect(isMatch(indexedTip({ amount: "not-a-number" }), pendingTip())).toBe(false);
+  });
+});
+
+describe("isMatch – ledger time", () => {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  it("does not let an older, larger tip match a new pending entry", () => {
+    const older = indexedTip({
+      id: "tip-old",
+      amount: "100000000", // 10 USDC
+      ledgerAt: new Date(Date.now() - DAY_MS).toISOString(),
+    });
+
+    expect(isMatch(older, pendingTip({ displayAmount: "2" }))).toBe(false);
+    const feed = mergeWithPending([older], [pendingTip({ displayAmount: "2" })]);
+    expect(feed.map((e) => e.kind)).toEqual(["pending", "indexed"]);
+  });
+
+  it("still matches the indexed counterpart, even with a small clock difference", () => {
+    const now = Date.now();
+    const pending = pendingTip({ displayAmount: "2", expiresAt: now + 30_000 });
+
+    expect(isMatch(indexedTip({ ledgerAt: new Date(now + 5_000).toISOString() }), pending)).toBe(true);
+    expect(isMatch(indexedTip({ ledgerAt: new Date(now - 10_000).toISOString() }), pending)).toBe(true);
+  });
+});
+
+describe("mergeWithPending – duplicate pending tips", () => {
+  it("leaves one pending row when two identical pending tips have one indexed tip", () => {
+    const pending = [pendingTip({ id: "p-1" }), pendingTip({ id: "p-2" })];
+
+    const feed = mergeWithPending([indexedTip({ id: "tip-1" })], pending);
+
+    expect(feed.map((e) => e.kind)).toEqual(["pending", "indexed"]);
+  });
+
+  it("clears both pending rows once both tips are indexed", () => {
+    const pending = [pendingTip({ id: "p-1" }), pendingTip({ id: "p-2" })];
+
+    const feed = mergeWithPending(
+      [indexedTip({ id: "tip-1" }), indexedTip({ id: "tip-2" })],
+      pending,
+    );
+
+    expect(feed.map((e) => e.kind)).toEqual(["indexed", "indexed"]);
   });
 });
 

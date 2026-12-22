@@ -45,6 +45,7 @@ export default function SplitsPage() {
     });
     const result = await creatorApi.updateSplits(jwt, splits);
     setCreator(result.creator);
+    return syncResult;
   }
 
   return (

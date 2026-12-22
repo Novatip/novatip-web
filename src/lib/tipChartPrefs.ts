@@ -20,10 +20,10 @@ export const DEFAULT_CHART_WINDOW = 30 as const;
 /** Default mode when nothing valid is stored yet. */
 export const DEFAULT_CHART_MODE = "count" as const;
 
-export type ChartWindow = 7 | 14 | 30;
+export type ChartWindow = 7 | 14 | 30 | 90;
 export type ChartMode = "count" | "amount";
 
-const VALID_WINDOWS: ChartWindow[] = [7, 14, 30];
+const VALID_WINDOWS: ChartWindow[] = [7, 14, 30, 90];
 const VALID_MODES: ChartMode[] = ["count", "amount"];
 
 /**

@@ -277,3 +277,39 @@ describe("ProfileForm – beforeunload handler", () => {
     expect(preventDefaultSpy).toHaveBeenCalled();
   });
 });
+
+describe("ProfileForm – notification email confirmation", () => {
+  it("says the address must be confirmed in the field hint", () => {
+    render(<ProfileForm jwt="mock-jwt" creator={MOCK_CREATOR} onUpdate={vi.fn()} />);
+    expect(screen.getByText(/must be confirmed/i)).toBeInTheDocument();
+  });
+
+  it("tells the creator to check their inbox after saving a new address", async () => {
+    const user = userEvent.setup();
+    mockCreatorApi.updateProfile.mockResolvedValue({
+      creator: { ...MOCK_CREATOR, email: "new@example.com" },
+    });
+    render(<ProfileForm jwt="mock-jwt" creator={MOCK_CREATOR} onUpdate={vi.fn()} />);
+
+    await user.type(screen.getByLabelText(/notification email/i), "new@example.com");
+    await user.click(screen.getByRole("button", { name: /save changes/i }));
+
+    const notice = await screen.findByText(/check your inbox/i);
+    expect(notice).toHaveTextContent("new@example.com");
+  });
+
+  it("does not ask for confirmation when the address did not change", async () => {
+    const user = userEvent.setup();
+    const withEmail = { ...MOCK_CREATOR, email: "old@example.com" };
+    mockCreatorApi.updateProfile.mockResolvedValue({
+      creator: { ...withEmail, bio: "Changed bio" },
+    });
+    render(<ProfileForm jwt="mock-jwt" creator={withEmail} onUpdate={vi.fn()} />);
+
+    await user.type(screen.getByLabelText(/^bio/i), " more");
+    await user.click(screen.getByRole("button", { name: /save changes/i }));
+
+    await screen.findByText(/profile saved/i);
+    expect(screen.queryByText(/check your inbox/i)).not.toBeInTheDocument();
+  });
+});
