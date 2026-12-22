@@ -11,15 +11,15 @@ import { formatUsdc } from "@novatip/sdk";
 /**
  * Parse a raw amount string safely.
  *
+ * Only strings made of digits are accepted. `BigInt` alone would read an empty
+ * or blank string as `0n` and accept forms such as `0x1f`.
+ *
  * @param raw - The raw amount string (stroops)
  * @returns bigint if parseable, null otherwise
  */
 export function parseRawAmount(raw: string): bigint | null {
-  try {
-    return BigInt(raw);
-  } catch {
-    return null;
-  }
+  if (!/^[0-9]+$/.test(raw)) return null;
+  return BigInt(raw);
 }
 
 /**
