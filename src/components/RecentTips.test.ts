@@ -93,6 +93,27 @@ describe("isMatch – ledger time", () => {
   });
 });
 
+describe("mergeWithPending – duplicate pending tips", () => {
+  it("leaves one pending row when two identical pending tips have one indexed tip", () => {
+    const pending = [pendingTip({ id: "p-1" }), pendingTip({ id: "p-2" })];
+
+    const feed = mergeWithPending([indexedTip({ id: "tip-1" })], pending);
+
+    expect(feed.map((e) => e.kind)).toEqual(["pending", "indexed"]);
+  });
+
+  it("clears both pending rows once both tips are indexed", () => {
+    const pending = [pendingTip({ id: "p-1" }), pendingTip({ id: "p-2" })];
+
+    const feed = mergeWithPending(
+      [indexedTip({ id: "tip-1" }), indexedTip({ id: "tip-2" })],
+      pending,
+    );
+
+    expect(feed.map((e) => e.kind)).toEqual(["indexed", "indexed"]);
+  });
+});
+
 describe("mergeWithPending", () => {
   it("drops a pending entry once its indexed counterpart arrives", () => {
     const feed = mergeWithPending([indexedTip()], [pendingTip()]);
