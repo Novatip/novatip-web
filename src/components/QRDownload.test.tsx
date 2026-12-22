@@ -190,3 +190,16 @@ describe("QRDownload – printed link", () => {
     );
   });
 });
+
+describe("QRDownload – print", () => {
+  it("opens the print dialog and stays off the printout", async () => {
+    const print = vi.spyOn(window, "print").mockImplementation(() => {});
+    render(<QRDownload slug={SLUG} pngUrl={PNG_URL} />);
+
+    const button = screen.getByRole("button", { name: "Print QR code" });
+    expect(button).toHaveClass("no-print");
+
+    await userEvent.click(button);
+    expect(print).toHaveBeenCalledTimes(1);
+  });
+});

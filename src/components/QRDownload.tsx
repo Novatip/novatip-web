@@ -147,6 +147,15 @@ export function QRDownload({ slug, pngUrl, className }: QRDownloadProps) {
         >
           Download PNG
         </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="no-print mt-2 w-full"
+          onClick={() => window.print()}
+          aria-label="Print QR code"
+        >
+          Print
+        </Button>
       </div>
 
       {downloadError && (
