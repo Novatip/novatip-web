@@ -24,10 +24,12 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, act } from "@testing-library/react";
+import { render, screen, cleanup, act, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { WalletProvider, useWallet } from "./WalletContext";
 import { emitUnauthorized } from "@/lib/authEvents";
+import { connectFreighter, isFreighterInstalled, signNonce } from "@/lib/wallet";
+import { authApi } from "@/lib/api";
 
 // The provider imports the Freighter helpers even though neither rehydration
 // nor teardown calls them. Replacing the module keeps this file focused on
@@ -37,6 +39,13 @@ vi.mock("@/lib/wallet", () => ({
   connectFreighter: vi.fn(),
   isFreighterInstalled: vi.fn(),
   signNonce: vi.fn(),
+}));
+
+vi.mock("@/lib/api", () => ({
+  authApi: {
+    challenge: vi.fn(),
+    verify: vi.fn(),
+  },
 }));
 
 // ── Fixtures ──────────────────────────────────────────────────────────────────
@@ -70,14 +79,20 @@ const EXPIRED_JWT = makeJwt(-3600);
  * as important as the field's value.
  */
 function WalletProbe() {
-  const { publicKey, jwt, isConnected, error, disconnect } = useWallet();
+  const { publicKey, jwt, isConnected, isRestoring, isSigningIn, error, connect, disconnect } =
+    useWallet();
 
   return (
     <>
       <output data-testid="public-key">{publicKey ?? "none"}</output>
       <output data-testid="jwt">{jwt ?? "none"}</output>
       <output data-testid="is-connected">{String(isConnected)}</output>
+      <output data-testid="is-restoring">{String(isRestoring)}</output>
+      <output data-testid="is-signing-in">{String(isSigningIn)}</output>
       <output data-testid="error">{error ?? "none"}</output>
+      <button type="button" onClick={() => void connect()}>
+        Connect wallet
+      </button>
       <button type="button" onClick={disconnect}>
         Disconnect wallet
       </button>
@@ -99,6 +114,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.clearAllMocks();
   vi.restoreAllMocks();
   localStorage.clear();
 });
@@ -334,5 +350,136 @@ describe("WalletProvider – cross-tab sync", () => {
     unmount();
 
     expect(remove).toHaveBeenCalledWith("storage", expect.any(Function));
+  });
+});
+
+// ── Rehydration flag (#711) ───────────────────────────────────────────────────
+
+describe("WalletProvider – restoration state", () => {
+  it("never renders as finished-restoring and disconnected when a session is stored", () => {
+    localStorage.setItem(PK_KEY, PUBLIC_KEY);
+    localStorage.setItem(JWT_KEY, VALID_JWT);
+
+    const renders: Array<{ isRestoring: boolean; isConnected: boolean }> = [];
+    function Observer() {
+      const { isRestoring, isConnected } = useWallet();
+      renders.push({ isRestoring, isConnected });
+      return null;
+    }
+
+    render(
+      <WalletProvider>
+        <Observer />
+      </WalletProvider>,
+    );
+
+    expect(renders.length).toBeGreaterThan(0);
+    // On every render, either restoration is still in progress or the stored
+    // wallet is already connected — never the false-disconnected state that
+    // flashes the connect prompt.
+    for (const snap of renders) {
+      expect(snap.isRestoring || snap.isConnected).toBe(true);
+    }
+    expect(renders[renders.length - 1]).toEqual({ isRestoring: false, isConnected: true });
+  });
+
+  it("finishes restoring as disconnected for a new visitor", () => {
+    renderWallet();
+
+    expect(screen.getByTestId("is-restoring")).toHaveTextContent("false");
+    expect(screen.getByTestId("is-connected")).toHaveTextContent("false");
+  });
+});
+
+// ── Stale sign-in cancellation (#712) ─────────────────────────────────────────
+
+describe("WalletProvider – sign-in cancellation", () => {
+  it("stores the JWT on a normal sign-in", async () => {
+    vi.mocked(isFreighterInstalled).mockResolvedValue(true);
+    vi.mocked(connectFreighter).mockResolvedValue(PUBLIC_KEY);
+    vi.mocked(authApi.challenge).mockResolvedValue({ nonce: "test-nonce" });
+    vi.mocked(signNonce).mockResolvedValue("deadbeef");
+    vi.mocked(authApi.verify).mockResolvedValue({ jwt: VALID_JWT });
+
+    const user = userEvent.setup();
+    renderWallet();
+
+    await user.click(screen.getByRole("button", { name: "Connect wallet" }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("jwt")).toHaveTextContent(VALID_JWT);
+    });
+    expect(localStorage.getItem(JWT_KEY)).toBe(VALID_JWT);
+    expect(screen.getByTestId("is-signing-in")).toHaveTextContent("false");
+  });
+
+  it("ignores a late verify response after the user disconnects", async () => {
+    let resolveVerify!: (value: { jwt: string }) => void;
+    const verifyPromise = new Promise<{ jwt: string }>((resolve) => {
+      resolveVerify = resolve;
+    });
+
+    vi.mocked(isFreighterInstalled).mockResolvedValue(true);
+    vi.mocked(connectFreighter).mockResolvedValue(PUBLIC_KEY);
+    vi.mocked(authApi.challenge).mockResolvedValue({ nonce: "test-nonce" });
+    vi.mocked(signNonce).mockResolvedValue("deadbeef");
+    vi.mocked(authApi.verify).mockReturnValue(verifyPromise);
+
+    const user = userEvent.setup();
+    renderWallet();
+
+    await user.click(screen.getByRole("button", { name: "Connect wallet" }));
+
+    await waitFor(() => {
+      expect(authApi.verify).toHaveBeenCalledWith(PUBLIC_KEY, "deadbeef");
+    });
+
+    await user.click(screen.getByRole("button", { name: "Disconnect wallet" }));
+    expect(screen.getByTestId("is-connected")).toHaveTextContent("false");
+    expect(screen.getByTestId("is-signing-in")).toHaveTextContent("false");
+
+    await act(async () => {
+      resolveVerify({ jwt: VALID_JWT });
+      await verifyPromise;
+    });
+
+    expect(screen.getByTestId("jwt")).toHaveTextContent("none");
+    expect(screen.getByTestId("is-connected")).toHaveTextContent("false");
+    expect(localStorage.getItem(JWT_KEY)).toBeNull();
+    expect(localStorage.getItem(PK_KEY)).toBeNull();
+  });
+
+  it("ignores a late verify response after another tab switches the account", async () => {
+    const OTHER_KEY = "GOTHERACCOUNT1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ123456";
+    let resolveVerify!: (value: { jwt: string }) => void;
+    const verifyPromise = new Promise<{ jwt: string }>((resolve) => {
+      resolveVerify = resolve;
+    });
+
+    vi.mocked(isFreighterInstalled).mockResolvedValue(true);
+    vi.mocked(connectFreighter).mockResolvedValue(PUBLIC_KEY);
+    vi.mocked(authApi.challenge).mockResolvedValue({ nonce: "test-nonce" });
+    vi.mocked(signNonce).mockResolvedValue("deadbeef");
+    vi.mocked(authApi.verify).mockReturnValue(verifyPromise);
+
+    const user = userEvent.setup();
+    renderWallet();
+
+    await user.click(screen.getByRole("button", { name: "Connect wallet" }));
+
+    await waitFor(() => {
+      expect(authApi.verify).toHaveBeenCalledWith(PUBLIC_KEY, "deadbeef");
+    });
+
+    storageEvent(PK_KEY, OTHER_KEY);
+    expect(screen.getByTestId("public-key")).toHaveTextContent(OTHER_KEY);
+
+    await act(async () => {
+      resolveVerify({ jwt: VALID_JWT });
+      await verifyPromise;
+    });
+
+    expect(screen.getByTestId("jwt")).toHaveTextContent("none");
+    expect(localStorage.getItem(JWT_KEY)).toBeNull();
   });
 });

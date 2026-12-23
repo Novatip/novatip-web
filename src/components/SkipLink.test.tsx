@@ -60,4 +60,12 @@ describe("SkipLink", () => {
 
     expect(screen.getByRole("link", { name: "Skip to content" })).toBeInTheDocument();
   });
+
+  it("is visually hidden until focused and uses a high-contrast focus surface", () => {
+    render(<SkipLink />);
+
+    const link = screen.getByRole("link", { name: "Skip to content" });
+    expect(link).toHaveClass("sr-only", "focus:not-sr-only", "focus:bg-brand-700", "focus:text-white");
+    expect(link).not.toHaveClass("focus:bg-accent");
+  });
 });
