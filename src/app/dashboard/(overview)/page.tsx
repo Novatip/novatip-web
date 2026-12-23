@@ -59,7 +59,7 @@ export default function DashboardPage() {
     fetchTotals();
   }, [fetchTotals]);
 
-  const totalUsdc = totals ? formatRawUsdc(totals.totalAmountRaw, 2) : "—";
+  const totalUsdc = totals ? formatRawUsdc(totals.totalAmountRaw, 2) : "";
 
   return (
     <div className="flex flex-col gap-8 animate-fade-in">
@@ -83,7 +83,7 @@ export default function DashboardPage() {
             </LinkButton>
           )}
         </div>
-        {creator && <JarStatusBanner jarId={creator.jarId} />}
+        {creator && <JarStatusBanner jarId={creator.jarId} splits={creator.splits} />}
       </div>
 
       {/* Error */}
@@ -93,13 +93,17 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatCard
           label="Total Tips"
-          value={loading ? "…" : String(totals?.totalTips ?? 0)}
+          value={loading ? "…" : totals ? String(totals.totalTips) : "—"}
           sub="all time"
         />
-        <StatCard label="Total Earned" value={loading ? "…" : `$${totalUsdc}`} sub="USDC" />
+        <StatCard
+          label="Total Earned"
+          value={loading ? "…" : totals ? `$${totalUsdc}` : "—"}
+          sub="USDC"
+        />
         <StatCard
           label="Supporters"
-          value={loading ? "…" : String(totals?.uniqueSupporters ?? 0)}
+          value={loading ? "…" : totals ? String(totals.uniqueSupporters) : "—"}
           sub="unique wallets"
         />
       </div>

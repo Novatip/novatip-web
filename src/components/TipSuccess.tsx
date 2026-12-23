@@ -16,29 +16,12 @@ import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { cn } from "@/lib/utils";
 import { getTipUrl } from "@/lib/tipUrl";
 import { NO_PLATFORM_FEES_COPY } from "@/lib/copy";
+import { canNativeShare, isUserCancellation } from "@/lib/share";
 
 interface TipSuccessProps {
   amount: string;
   slug: string;
   onReset: () => void;
-}
-
-/** A share the user backed out of — not something to report as a failure. */
-function isUserCancellation(error: unknown): boolean {
-  return (error as { name?: string } | null)?.name === "AbortError";
-}
-
-/**
- * Whether this browser can open the native share sheet for `data`.
- *
- * navigator.share is secure-context only and absent on most desktops;
- * canShare, where present, also rules out payloads the platform won't take.
- */
-function canNativeShare(data: ShareData): boolean {
-  if (typeof navigator === "undefined" || typeof navigator.share !== "function") {
-    return false;
-  }
-  return typeof navigator.canShare !== "function" || navigator.canShare(data);
 }
 
 export function TipSuccess({ amount, slug, onReset }: TipSuccessProps) {

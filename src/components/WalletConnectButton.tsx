@@ -8,7 +8,8 @@
  */
 
 import { useWallet, type WalletErrorCode } from "@/contexts/WalletContext";
-import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
+import { useEffect } from "react";
+import { COPIED_RESET_DELAY, useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import { shortenAddress } from "@novatip/sdk";
@@ -16,6 +17,8 @@ import { shortenAddress } from "@novatip/sdk";
 interface WalletConnectButtonProps {
   size?: "sm" | "md" | "lg";
   className?: string;
+  /** Hide the retry button and error, for screens that already show their own. */
+  hideSignIn?: boolean;
 }
 
 const FREIGHTER_INSTALL_URL = "https://freighter.app";
@@ -44,7 +47,14 @@ function DisconnectIcon({ className }: { className?: string }) {
 // pointing a collaborator at their account has no other way to get the full
 // address out of the shortened display, so the chip itself copies it.
 function AddressChip({ publicKey }: { publicKey: string }) {
-  const { copied, failed, copy } = useCopyToClipboard();
+  const { copied, failed, copy, reset } = useCopyToClipboard();
+
+  // A failed copy has no manual fallback here, so go back to idle by itself.
+  useEffect(() => {
+    if (!failed) return;
+    const timer = setTimeout(reset, COPIED_RESET_DELAY);
+    return () => clearTimeout(timer);
+  }, [failed, reset]);
 
   const label = copied
     ? "Full address copied"
@@ -126,6 +136,7 @@ function ConnectionError({
 export function WalletConnectButton({
   size = "md",
   className,
+  hideSignIn = false,
 }: WalletConnectButtonProps) {
   const {
     publicKey,
@@ -144,7 +155,7 @@ export function WalletConnectButton({
       <div className="flex flex-col items-end gap-1">
         <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
           <AddressChip publicKey={publicKey} />
-          {(error || isSigningIn) && (
+          {!hideSignIn && (error || isSigningIn) && (
             <Button
               variant="secondary"
               size="sm"
@@ -169,7 +180,7 @@ export function WalletConnectButton({
             <span className="hidden sm:inline">Disconnect</span>
           </Button>
         </div>
-        {error && (
+        {!hideSignIn && error && (
           <ConnectionError
             error={error}
             errorCode={errorCode}

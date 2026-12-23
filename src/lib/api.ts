@@ -160,7 +160,11 @@ async function fetchOnce(
     // A failure that is about to be retried is not yet news about the
     // backend's health; only the final outcome is reported.
     if (!willRetry) emitConnectionFailure();
-    throw err;
+    throw new ApiError(
+      0,
+      "NETWORK",
+      "Could not reach the server. Check your internet connection and try again.",
+    );
   }
 }
 
@@ -179,9 +183,9 @@ async function request<T>(path: string, init: RequestOptions = {}, jwt?: string)
   try {
     res = await fetchOnce(path, init, headers, canRetry);
   } catch (err: unknown) {
-    // An ApiError here is a timeout or an abort: neither is retried. Anything
-    // else is a network failure, which is what a sleeping backend looks like.
-    if (!canRetry || err instanceof ApiError) throw err;
+    // An ApiError here is a timeout or an abort: neither is retried. A NETWORK
+    // error is a failed fetch, which is what a sleeping backend looks like.
+    if (!canRetry || (err instanceof ApiError && err.code !== "NETWORK")) throw err;
     await waitBeforeRetry(init.signal);
     retried = true;
     res = await fetchOnce(path, init, headers, false);
@@ -196,7 +200,11 @@ async function request<T>(path: string, init: RequestOptions = {}, jwt?: string)
   emitConnectionSuccess();
 
   if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    const parsedBody: unknown = await res.json().catch(() => ({}));
+    const body =
+      typeof parsedBody === "object" && parsedBody !== null && !Array.isArray(parsedBody)
+        ? (parsedBody as Record<string, unknown>)
+        : {};
     const err = body["error"] as Record<string, unknown> | undefined;
 
     // A 401 from any endpoint means the session is no longer valid, whether
@@ -314,6 +322,13 @@ export const creatorApi = {
       jwt,
     ),
 
+  setMessageHidden: (jwt: string, tipId: string, hidden: boolean) =>
+    request<unknown>(
+      `/creators/tips/${encodeURIComponent(tipId)}/message`,
+      { method: "PATCH", body: JSON.stringify({ hidden }) },
+      jwt,
+    ),
+
   updateSplits: (
     jwt: string,
     splits: Split[],
@@ -420,6 +435,8 @@ export const analyticsApi = {
         amount: string;
         message: string;
         ledgerAt: string;
+        messageHidden?: boolean;
+        txHash?: string;
       }>;
     }>(
       // Clamped here so no caller can send a limit the backend rejects.
@@ -469,6 +486,9 @@ export interface WebhookDelivery {
   status: number;
   attempt: number;
   createdAt: string;
+  success?: boolean;
+  /** The receiver's reply, or the transport error. */
+  response?: string | null;
 }
 
 export const webhookApi = {
@@ -504,7 +524,7 @@ export const webhookApi = {
     ),
 
   rotateSecret: (jwt: string, id: string, options?: RequestOptions) =>
-    request<{ secret: string }>(
+    request<{ webhook: { id: string; secret: string } }>(
       `/webhooks/${encodeURIComponent(id)}/secret`,
       { ...options, method: "POST" },
       jwt,

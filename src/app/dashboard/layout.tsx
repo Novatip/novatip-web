@@ -108,7 +108,15 @@ function TipLinkCopy({ slug }: { slug: string }) {
 // ── Layout ────────────────────────────────────────────────────────────────────
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { isConnected, publicKey, jwt, isSigningIn, retrySignIn, error: walletError } = useWallet();
+  const {
+    isConnected,
+    isRestoring,
+    publicKey,
+    jwt,
+    isSigningIn,
+    retrySignIn,
+    error: walletError,
+  } = useWallet();
   const [sessionKey, setSessionKey] = useState(0);
   const [creator, setCreator] = useState<CreatorProfile | null>(null);
   const [creatorLoading, setCreatorLoading] = useState(true);
@@ -194,15 +202,35 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     [creator, creatorLoading, creatorError, loadCreator],
   );
 
-  if (!isConnected) {
+  if (isRestoring) {
     return (
-      <div className="relative min-h-screen flex flex-col items-center justify-center gap-6 px-4">
+      <div className="relative min-h-screen flex flex-col items-center justify-center px-4">
         <div className="absolute top-4 right-4">
           <ThemeToggle />
         </div>
-        <p className="text-fg-subtle text-sm">Connect your wallet to access the dashboard</p>
-        <WalletConnectButton size="lg" />
+        <div role="status" aria-label="Loading dashboard" className="flex flex-col items-center gap-3">
+          <div
+            aria-hidden="true"
+            className="h-8 w-8 animate-spin rounded-full border-2 border-hairline border-t-accent"
+          />
+        </div>
       </div>
+    );
+  }
+
+  if (!isConnected) {
+    return (
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="relative min-h-screen flex flex-col items-center justify-center gap-6 px-4 outline-none"
+      >
+        <div className="absolute top-4 right-4">
+          <ThemeToggle />
+        </div>
+        <h1 className="text-fg-subtle text-sm">Connect your wallet to access the dashboard</h1>
+        <WalletConnectButton size="lg" />
+      </main>
     );
   }
 
@@ -214,10 +242,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // with no session leaves every page on its loading skeleton forever.
   if (!jwt) {
     return (
-      <div className="relative min-h-screen flex flex-col items-center justify-center gap-6 px-4">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="relative min-h-screen flex flex-col items-center justify-center gap-6 px-4 outline-none"
+      >
         <div className="absolute top-4 right-4">
           <ThemeToggle />
         </div>
+        <h1 className="text-xl font-bold text-fg">Dashboard access</h1>
         {isSigningIn ? (
           <div role="status" className="flex flex-col items-center gap-3">
             <div
@@ -238,9 +271,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
         )}
         <div className="absolute bottom-4 left-1/2 -translate-x-1/2">
-          <WalletConnectButton size="sm" />
+          <WalletConnectButton size="sm" hideSignIn />
         </div>
-      </div>
+      </main>
     );
   }
 

@@ -145,6 +145,40 @@ describe("ProfileForm – clearing fields", () => {
     expect((avatarInput as HTMLInputElement).value).toBe("");
   });
 
+  it("omits email when the email field was not touched", async () => {
+    const user = userEvent.setup();
+    mockCreatorApi.updateProfile.mockResolvedValue({ creator: MOCK_CREATOR });
+
+    render(<ProfileForm jwt="mock-jwt" creator={MOCK_CREATOR} onUpdate={vi.fn()} />);
+
+    await user.type(screen.getByLabelText(/bio/i), " more");
+    await user.click(screen.getByRole("button", { name: /save changes/i }));
+
+    await waitFor(() => {
+      expect(mockCreatorApi.updateProfile).toHaveBeenCalled();
+    });
+    const payload = mockCreatorApi.updateProfile.mock.calls[0][1];
+    expect("email" in payload).toBe(false);
+  });
+
+  it("sends null when clearing an email that had a value", async () => {
+    const user = userEvent.setup();
+    const creatorWithEmail = { ...MOCK_CREATOR, email: "tips@example.com" };
+    mockCreatorApi.updateProfile.mockResolvedValue({ creator: MOCK_CREATOR });
+
+    render(<ProfileForm jwt="mock-jwt" creator={creatorWithEmail} onUpdate={vi.fn()} />);
+
+    await user.clear(screen.getByLabelText(/notification email/i));
+    await user.click(screen.getByRole("button", { name: /save changes/i }));
+
+    await waitFor(() => {
+      expect(mockCreatorApi.updateProfile).toHaveBeenCalledWith(
+        "mock-jwt",
+        expect.objectContaining({ email: null }),
+      );
+    });
+  });
+
   it("preserves the hint about blank avatar URL", async () => {
     render(<ProfileForm jwt="mock-jwt" creator={MOCK_CREATOR} onUpdate={vi.fn()} />);
 
@@ -275,5 +309,69 @@ describe("ProfileForm – beforeunload handler", () => {
 
     // Should call preventDefault
     expect(preventDefaultSpy).toHaveBeenCalled();
+  });
+});
+
+describe("ProfileForm – notification email confirmation", () => {
+  it("says the address must be confirmed in the field hint", () => {
+    render(<ProfileForm jwt="mock-jwt" creator={MOCK_CREATOR} onUpdate={vi.fn()} />);
+    expect(screen.getByText(/must be confirmed/i)).toBeInTheDocument();
+  });
+
+  it("tells the creator to check their inbox after saving a new address", async () => {
+    const user = userEvent.setup();
+    mockCreatorApi.updateProfile.mockResolvedValue({
+      creator: { ...MOCK_CREATOR, email: "new@example.com" },
+    });
+    render(<ProfileForm jwt="mock-jwt" creator={MOCK_CREATOR} onUpdate={vi.fn()} />);
+
+    await user.type(screen.getByLabelText(/notification email/i), "new@example.com");
+    await user.click(screen.getByRole("button", { name: /save changes/i }));
+
+    const notice = await screen.findByText(/check your inbox/i);
+    expect(notice).toHaveTextContent("new@example.com");
+  });
+
+  it("does not ask for confirmation when the address did not change", async () => {
+    const user = userEvent.setup();
+    const withEmail = { ...MOCK_CREATOR, email: "old@example.com" };
+    mockCreatorApi.updateProfile.mockResolvedValue({
+      creator: { ...withEmail, bio: "Changed bio" },
+    });
+    render(<ProfileForm jwt="mock-jwt" creator={withEmail} onUpdate={vi.fn()} />);
+
+    await user.type(screen.getByLabelText(/^bio/i), " more");
+    await user.click(screen.getByRole("button", { name: /save changes/i }));
+
+    await screen.findByText(/profile saved/i);
+    expect(screen.queryByText(/check your inbox/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("ProfileForm – bio character limit", () => {
+  it("keeps the character count visible alongside the error and sets aria-invalid when over the limit", async () => {
+    const user = userEvent.setup();
+    render(<ProfileForm jwt="mock-jwt" creator={MOCK_CREATOR} onUpdate={vi.fn()} />);
+
+    const bioInput = screen.getByLabelText(/^bio/i);
+    expect(bioInput).not.toHaveAttribute("aria-invalid");
+
+    await user.clear(bioInput);
+    await user.click(bioInput);
+    await user.paste("a".repeat(305));
+    await user.tab();
+
+    expect(screen.getByText(/bio must be 300 characters or fewer/i)).toBeInTheDocument();
+    expect(screen.getByText("305 / 300")).toBeInTheDocument();
+    expect(bioInput).toHaveAttribute("aria-invalid", "true");
+    expect(bioInput).toHaveAttribute("aria-describedby", "bio-error bio-hint");
+  });
+
+  it("does not set aria-invalid when bio is within the limit", () => {
+    render(<ProfileForm jwt="mock-jwt" creator={MOCK_CREATOR} onUpdate={vi.fn()} />);
+
+    const bioInput = screen.getByLabelText(/^bio/i);
+    expect(bioInput).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByText(`${MOCK_CREATOR.bio!.length} / 300`)).toBeInTheDocument();
   });
 });

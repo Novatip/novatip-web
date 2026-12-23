@@ -15,6 +15,7 @@ import { shortenAddress } from "@novatip/sdk";
 import { formatRawUsdc } from "@/lib/rawAmount";
 import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
 import { CopyAddressButton } from "@/components/CopyAddressButton";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { cn } from "@/lib/utils";
 
 interface Supporter {
@@ -91,9 +92,9 @@ export function Leaderboard({ jwt, limit = 10, slug }: LeaderboardProps) {
 
       {/* Non-blocking error notice — shown above the list so stale data remains visible */}
       {error && (
-        <p className="mb-3 text-sm text-danger" role="alert">
-          {error}
-        </p>
+        <div className="mb-3">
+          <ErrorPanel message={error} onRetry={fetchSupporters} retrying={loading} />
+        </div>
       )}
 
       {!loading && !error && supporters.length === 0 && (

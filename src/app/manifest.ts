@@ -18,6 +18,18 @@ export default function manifest(): MetadataRoute.Manifest {
     display: "standalone",
     background_color: "#f8fafc",
     theme_color: "#f8fafc",
+    shortcuts: [
+      {
+        name: "Dashboard",
+        url: "/dashboard",
+        description: "View your earnings and tip analytics",
+      },
+      {
+        name: "Create your tip jar",
+        url: "/onboarding",
+        description: "Claim your creator slug and set up your tip page",
+      },
+    ],
     icons: [
       {
         src: "/logo.svg",

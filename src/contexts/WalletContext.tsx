@@ -9,12 +9,13 @@
  *   - publicKey          connected Stellar address (or null)
  *   - jwt                session JWT issued by novatip-backend (or null)
  *   - isConnected        boolean convenience flag
+ *   - isRestoring        true until localStorage rehydration finishes on mount
  *   - isConnecting       true while the connect flow is in progress
  *   - connect()          trigger Freighter connection + SIWS auth
  *   - disconnect()       clear local session
  */
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { connectFreighter, isFreighterInstalled, signNonce } from "@/lib/wallet";
 import { authApi } from "@/lib/api";
 import { onUnauthorized } from "@/lib/authEvents";
@@ -29,6 +30,7 @@ interface WalletState {
   publicKey: string | null;
   jwt: string | null;
   isConnected: boolean;
+  isRestoring: boolean;
   isConnecting: boolean;
   isSigningIn: boolean;
   error: string | null;
@@ -74,10 +76,16 @@ function storageRemove(key: string): void {
 export function WalletProvider({ children }: { children: React.ReactNode }) {
   const [publicKey, setPublicKey] = useState<string | null>(null);
   const [jwt, setJwt] = useState<string | null>(null);
+  const [isRestoring, setIsRestoring] = useState(true);
   const [isConnecting, setIsConnecting] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<WalletErrorCode | null>(null);
+
+  // Monotonically incremented whenever a sign-in starts, the user disconnects,
+  // or the active account changes. Any in-flight sign-in whose captured ID no
+  // longer matches is stale and must not write its token to storage or state.
+  const sessionIdRef = useRef(0);
 
   // Rehydrate from localStorage on mount. The two are restored independently:
   // a connected wallet with no creator session is the normal state for someone
@@ -96,6 +104,12 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         setJwt(storedJwt);
       }
     }
+
+    setIsRestoring(false);
+
+    return () => {
+      sessionIdRef.current += 1;
+    };
   }, []);
 
   // A 401 from any API call means the session is no longer valid (expired or
@@ -104,10 +118,12 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   // widget to fail on its own with an inline error.
   useEffect(() => {
     return onUnauthorized(() => {
+      sessionIdRef.current += 1;
       storageRemove(JWT_STORAGE_KEY);
       storageRemove(PK_STORAGE_KEY);
       setPublicKey(null);
       setJwt(null);
+      setIsSigningIn(false);
       setError("Your session has expired. Please reconnect your wallet.");
       setErrorCode(null);
     });
@@ -124,7 +140,9 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       if (!cleared && event.key !== PK_STORAGE_KEY && event.key !== JWT_STORAGE_KEY) return;
 
       if (cleared || event.key === PK_STORAGE_KEY) {
+        sessionIdRef.current += 1;
         setPublicKey(cleared ? null : event.newValue);
+        setIsSigningIn(false);
       }
       if (cleared || event.key === JWT_STORAGE_KEY) {
         // Same rule as rehydration: an already-expired token is not a session.
@@ -152,23 +170,32 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
    * still set so the failure (rejected, wallet locked, nonce expired) is visible.
    */
   const signIn = useCallback(async (pk: string): Promise<string | null> => {
+    const attemptId = ++sessionIdRef.current;
     setIsSigningIn(true);
     setError(null);
     try {
       const { nonce } = await authApi.challenge(pk);
+      if (sessionIdRef.current !== attemptId) return null;
+
       const signatureHex = await signNonce(nonce, pk);
+      if (sessionIdRef.current !== attemptId) return null;
+
       const { jwt: token } = await authApi.verify(pk, signatureHex);
+      if (sessionIdRef.current !== attemptId) return null;
 
       storageSet(JWT_STORAGE_KEY, token);
       setJwt(token);
       setError(null);
       return token;
     } catch (err) {
+      if (sessionIdRef.current !== attemptId) return null;
       const message = err instanceof Error ? err.message : "Sign-in failed. Please try again.";
       setError(message);
       return null;
     } finally {
-      setIsSigningIn(false);
+      if (sessionIdRef.current === attemptId) {
+        setIsSigningIn(false);
+      }
     }
   }, []);
 
@@ -194,6 +221,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       // everything the tip flow requires, so it is committed immediately and
       // nothing after this point can un-connect the wallet.
       const pk = await connectFreighter();
+      sessionIdRef.current += 1;
       storageSet(PK_STORAGE_KEY, pk);
       setPublicKey(pk);
 
@@ -208,10 +236,12 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   }, [signIn]);
 
   const disconnect = useCallback(() => {
+    sessionIdRef.current += 1;
     storageRemove(JWT_STORAGE_KEY);
     storageRemove(PK_STORAGE_KEY);
     setPublicKey(null);
     setJwt(null);
+    setIsSigningIn(false);
     setError(null);
     setErrorCode(null);
   }, []);
@@ -222,6 +252,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         publicKey,
         jwt,
         isConnected: !!publicKey,
+        isRestoring,
         isConnecting,
         isSigningIn,
         error,
