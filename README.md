@@ -496,7 +496,7 @@ always uses `@alice`, while the REST API and web routes always use `alice`.
 1.  Visitor opens /@alice
 2.  Creator profile loads from backend resolver API
 3.  Visitor connects Freighter wallet
-4.  Visitor picks amount (///0/5 or custom) and optional message
+4.  Visitor picks amount ($1/$5/$10 or custom) and optional message
 5.  TipSplitterClient builds and simulates Soroban transaction
 6.  Freighter prompts for signature
 7.  Transaction confirmed on Stellar
