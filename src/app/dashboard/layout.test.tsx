@@ -33,6 +33,7 @@ const mockWallet = vi.hoisted(() => ({
   publicKey: null as string | null,
   jwt: null as string | null,
   isConnected: false,
+  isRestoring: false,
   isConnecting: false,
   isSigningIn: false,
   error: null as string | null,
@@ -78,6 +79,29 @@ afterEach(() => {
   mockWallet.publicKey = null;
   mockWallet.jwt = null;
   mockWallet.isConnected = false;
+  mockWallet.isRestoring = false;
+});
+
+describe("DashboardLayout – restoring state", () => {
+  beforeEach(() => {
+    mockWallet.isRestoring = true;
+    mockWallet.isConnected = false;
+  });
+
+  it("shows a neutral loading state instead of the connect prompt while restoring", () => {
+    render(
+      <DashboardLayout>
+        <div>Test dashboard content</div>
+      </DashboardLayout>,
+    );
+
+    expect(screen.getByRole("status", { name: /loading dashboard/i })).toBeInTheDocument();
+    expect(
+      screen.queryByText(/connect your wallet to access the dashboard/i),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /connect wallet/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/test dashboard content/i)).not.toBeInTheDocument();
+  });
 });
 
 describe("DashboardLayout – disconnected state", () => {

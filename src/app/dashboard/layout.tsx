@@ -108,7 +108,15 @@ function TipLinkCopy({ slug }: { slug: string }) {
 // ── Layout ────────────────────────────────────────────────────────────────────
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { isConnected, publicKey, jwt, isSigningIn, retrySignIn, error: walletError } = useWallet();
+  const {
+    isConnected,
+    isRestoring,
+    publicKey,
+    jwt,
+    isSigningIn,
+    retrySignIn,
+    error: walletError,
+  } = useWallet();
   const [sessionKey, setSessionKey] = useState(0);
   const [creator, setCreator] = useState<CreatorProfile | null>(null);
   const [creatorLoading, setCreatorLoading] = useState(true);
@@ -193,6 +201,22 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }),
     [creator, creatorLoading, creatorError, loadCreator],
   );
+
+  if (isRestoring) {
+    return (
+      <div className="relative min-h-screen flex flex-col items-center justify-center px-4">
+        <div className="absolute top-4 right-4">
+          <ThemeToggle />
+        </div>
+        <div role="status" aria-label="Loading dashboard" className="flex flex-col items-center gap-3">
+          <div
+            aria-hidden="true"
+            className="h-8 w-8 animate-spin rounded-full border-2 border-hairline border-t-accent"
+          />
+        </div>
+      </div>
+    );
+  }
 
   if (!isConnected) {
     return (

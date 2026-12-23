@@ -313,3 +313,31 @@ describe("ProfileForm – notification email confirmation", () => {
     expect(screen.queryByText(/check your inbox/i)).not.toBeInTheDocument();
   });
 });
+
+describe("ProfileForm – bio character limit", () => {
+  it("keeps the character count visible alongside the error and sets aria-invalid when over the limit", async () => {
+    const user = userEvent.setup();
+    render(<ProfileForm jwt="mock-jwt" creator={MOCK_CREATOR} onUpdate={vi.fn()} />);
+
+    const bioInput = screen.getByLabelText(/^bio/i);
+    expect(bioInput).not.toHaveAttribute("aria-invalid");
+
+    await user.clear(bioInput);
+    await user.click(bioInput);
+    await user.paste("a".repeat(305));
+    await user.tab();
+
+    expect(screen.getByText(/bio must be 300 characters or fewer/i)).toBeInTheDocument();
+    expect(screen.getByText("305 / 300")).toBeInTheDocument();
+    expect(bioInput).toHaveAttribute("aria-invalid", "true");
+    expect(bioInput).toHaveAttribute("aria-describedby", "bio-error bio-hint");
+  });
+
+  it("does not set aria-invalid when bio is within the limit", () => {
+    render(<ProfileForm jwt="mock-jwt" creator={MOCK_CREATOR} onUpdate={vi.fn()} />);
+
+    const bioInput = screen.getByLabelText(/^bio/i);
+    expect(bioInput).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByText(`${MOCK_CREATOR.bio!.length} / 300`)).toBeInTheDocument();
+  });
+});
