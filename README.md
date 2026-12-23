@@ -392,7 +392,7 @@ transaction and surfaces a readable message instead of raw XDR.
 can be saved. The `tip_splitter` contract pays all recipients atomically, so a
 single account without a trustline causes the entire tip to fail — and it fails
 for the supporter, who did nothing wrong and cannot fix it. The app checks
-truslines at save time so the creator can act on it before any supporter is
+trustlines at save time so the creator can act on it before any supporter is
 affected.
 
 The full message is one of:
@@ -769,7 +769,7 @@ it (`src/lib/jar.ts`) and so does `TipForm`, before it builds a tip — see
 On Stellar an account cannot hold an asset it has not explicitly opted in to.
 The `tip_splitter` contract pays all split recipients in a single atomic call,
 so one collaborator without a USDC trustline fails the whole tip. The app checks
-truslines when splits are saved rather than when a tip arrives, so the creator
+trustlines when splits are saved rather than when a tip arrives, so the creator
 (not the supporter) sees the error at the moment they can act on it:
 
 > `<addr> cannot receive USDC yet. That account needs to add a USDC trustline before it can be paid, otherwise every tip to this jar fails.`
