@@ -164,7 +164,7 @@ export function QRDownload({ slug, pngUrl, className }: QRDownloadProps) {
           className="w-full"
           loading={downloading}
           onClick={handleDownload}
-          aria-label="Download QR code as PNG"
+          aria-label="Download PNG of QR code"
         >
           Download PNG
         </Button>
