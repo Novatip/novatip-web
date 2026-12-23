@@ -159,7 +159,9 @@ export function ProfileForm({ jwt, creator, onUpdate, disabled = false }: Profil
         displayName: displayName.trim() || null,
         bio: bio.trim() || null,
         avatarUrl: avatarUrl.trim() || null,
-        email: email.trim() || null,
+        // Leave the key out when untouched: the public creator endpoint omits
+        // the saved address, so sending null would delete it.
+        ...(email !== (creator.email ?? "") ? { email: email.trim() || null } : {}),
       });
       onUpdate(r.creator);
       setDisplayName(r.creator.displayName ?? "");
@@ -261,6 +263,7 @@ export function ProfileForm({ jwt, creator, onUpdate, disabled = false }: Profil
               }}
               onBlur={() => touchProfileField("bio")}
               disabled={profileSaving || disabled}
+              aria-invalid={profileErrors.bio ? true : undefined}
               className={[
                 "w-full rounded-xl bg-surface-strong border px-4 py-2.5",
                 "text-fg placeholder:text-fg-dim text-sm resize-none",
@@ -268,17 +271,24 @@ export function ProfileForm({ jwt, creator, onUpdate, disabled = false }: Profil
                 "transition-all duration-200 disabled:opacity-50",
                 profileErrors.bio ? "border-danger/50 focus:ring-danger/30" : "border-hairline",
               ].join(" ")}
-              aria-describedby={profileErrors.bio ? "bio-error" : "bio-hint"}
+              aria-describedby={profileErrors.bio ? "bio-error bio-hint" : "bio-hint"}
             />
-            {profileErrors.bio ? (
-              <p id="bio-error" className="text-xs text-danger">
-                {profileErrors.bio}
-              </p>
-            ) : (
-              <p id="bio-hint" className="text-xs text-fg-faint text-right">
+            <div className="flex items-start justify-between gap-2">
+              {profileErrors.bio && (
+                <p id="bio-error" className="text-xs text-danger">
+                  {profileErrors.bio}
+                </p>
+              )}
+              <p
+                id="bio-hint"
+                className={[
+                  "text-xs shrink-0 ml-auto",
+                  bio.length > BIO_MAX ? "text-danger" : "text-fg-faint",
+                ].join(" ")}
+              >
                 {bio.length} / {BIO_MAX}
               </p>
-            )}
+            </div>
           </div>
 
           {/* Notification email */}
@@ -328,7 +338,6 @@ export function ProfileForm({ jwt, creator, onUpdate, disabled = false }: Profil
               size="md"
               loading={profileSaving}
               disabled={profileSaving || profileHasErrors || !profileDirty || disabled}
-              aria-label="Save profile changes"
             >
               {profileSaving ? "Saving…" : "Save changes"}
             </Button>

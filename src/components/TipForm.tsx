@@ -167,6 +167,25 @@ export function TipForm({ jarId, slug, splits = [], initialAmount }: TipFormProp
     }
   }
 
+  // Editing the form after a failed tip clears the error, so the button reads
+  // Send again instead of Retry.
+  function dismissError() {
+    if (step === "error") {
+      setStep("input");
+      setError(null);
+    }
+  }
+
+  function handleAmountChange(value: Parameters<typeof setAmount>[0]) {
+    setAmount(value);
+    dismissError();
+  }
+
+  function handleMessageChange(value: string) {
+    setMessage(value);
+    dismissError();
+  }
+
   function handleRetry() {
     setStep("input");
     setError(null);
@@ -205,7 +224,7 @@ export function TipForm({ jarId, slug, splits = [], initialAmount }: TipFormProp
         {/* Amount picker */}
         <AmountPicker
           value={amount}
-          onChange={setAmount}
+          onChange={handleAmountChange}
           disabled={step === "signing" || step === "confirm"}
           balance={balance}
         />
@@ -218,7 +237,7 @@ export function TipForm({ jarId, slug, splits = [], initialAmount }: TipFormProp
           <textarea
             id={messageId}
             value={message}
-            onChange={(e) => setMessage(e.target.value)}
+            onChange={(e) => handleMessageChange(e.target.value)}
             disabled={step === "signing" || step === "confirm" || !hasRecipients}
             placeholder="Say something nice… 🎉"
             rows={2}
@@ -304,7 +323,6 @@ export function TipForm({ jarId, slug, splits = [], initialAmount }: TipFormProp
                   className="flex-1"
                   disabled={!formValid}
                   onClick={() => void handleTip()}
-                  aria-label={`Confirm sending $${amount} USDC tip`}
                 >
                   Confirm ${amount} tip
                 </Button>

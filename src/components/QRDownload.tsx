@@ -83,7 +83,12 @@ export function QRDownload({ slug, pngUrl, className }: QRDownloadProps) {
     setDownloading(true);
     setDownloadError(null);
 
-    const timeoutId = setTimeout(() => abortController.abort(), QR_DOWNLOAD_TIMEOUT_MS);
+    // Both a timeout and an unmount abort the request; only a timeout is reported.
+    let timedOut = false;
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      abortController.abort();
+    }, QR_DOWNLOAD_TIMEOUT_MS);
 
     try {
       const res = await fetch(pngUrl, { signal: abortController.signal });
@@ -106,12 +111,12 @@ export function QRDownload({ slug, pngUrl, className }: QRDownloadProps) {
       }, 100);
     } catch (e: unknown) {
       clearTimeout(timeoutId);
-      if (abortController.signal.aborted) {
+      if (abortController.signal.aborted && !timedOut) {
         return;
       }
       setDownloadError("Couldn\u2019t fetch the QR code. Please try again.");
     } finally {
-      if (!abortController.signal.aborted) {
+      if (!abortController.signal.aborted || timedOut) {
         setDownloading(false);
       }
       abortControllerRef.current = null;
@@ -164,7 +169,7 @@ export function QRDownload({ slug, pngUrl, className }: QRDownloadProps) {
           className="w-full"
           loading={downloading}
           onClick={handleDownload}
-          aria-label="Download QR code as PNG"
+          aria-label="Download PNG of QR code"
         >
           Download PNG
         </Button>

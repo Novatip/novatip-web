@@ -1,16 +1,16 @@
 @media print {
   /* Hide all app navigation, sidebars, and non-printable elements */
-  body * {
+  body:has(.printable-qr-card) * {
     visibility: hidden;
   }
 
   /* Make only the QR card and its children visible and positioned for print */
-  .printable-qr-card,
-  .printable-qr-card * {
+  body:has(.printable-qr-card) .printable-qr-card,
+  body:has(.printable-qr-card) .printable-qr-card * {
     visibility: visible;
   }
 
-  .printable-qr-card {
+  body:has(.printable-qr-card) .printable-qr-card {
     position: absolute;
     left: 50%;
     top: 50%;
@@ -22,7 +22,7 @@
     border: none !important;
   }
 
-  .no-print {
+  body:has(.printable-qr-card) .no-print {
     display: none !important;
   }
 }

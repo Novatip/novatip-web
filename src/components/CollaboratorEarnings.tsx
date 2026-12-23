@@ -14,6 +14,7 @@ import { shortenAddress } from "@novatip/sdk";
 import { formatRawUsdc } from "@/lib/rawAmount";
 import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
 import { CopyAddressButton } from "@/components/CopyAddressButton";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { cn } from "@/lib/utils";
 
 interface Collaborator {
@@ -57,9 +58,9 @@ export function CollaboratorEarnings({ jwt }: CollaboratorEarningsProps) {
 
       {/* Non-blocking error notice — shown above the list so stale data remains visible */}
       {error && (
-        <p className="text-sm text-danger mb-3" role="alert">
-          {error}
-        </p>
+        <div className="mb-3">
+          <ErrorPanel message={error} onRetry={fetchCollaborators} retrying={loading} />
+        </div>
       )}
 
       {!loading && !error && collaborators.length === 0 && (

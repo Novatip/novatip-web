@@ -119,9 +119,14 @@ export function SplitsManager({
     !!connectedAddress &&
     !rows.some((r) => normalizeAddress(r.to) === normalizeAddress(connectedAddress));
 
-  function updateRow(index: number, field: keyof Split, value: string) {
+  // Any change to the rows makes the last save result out of date.
+  function clearSaveStatus() {
     setSuccess(false);
-    setUnchanged(false);
+    setError(null);
+  }
+
+  function updateRow(index: number, field: keyof Split, value: string) {
+    clearSaveStatus();
     setConfirmingMissingWallet(false);
     // Pasted addresses often carry stray spaces, which would fail validation.
     const next = field === "to" ? value.trim() : value;
@@ -148,13 +153,13 @@ export function SplitsManager({
   }
 
   function addRow() {
+    clearSaveStatus();
     setConfirmingMissingWallet(false);
     setRows((prev) => [...prev, { id: crypto.randomUUID(), to: "", bps: "" }]);
   }
 
   function splitEvenly() {
-    setSuccess(false);
-    setUnchanged(false);
+    clearSaveStatus();
     setConfirmingMissingWallet(false);
     const shares = splitEqually(rows.length);
     setRows((prev) => prev.map((row, i) => ({ ...row, bps: String(shares[i]) })));
@@ -162,6 +167,7 @@ export function SplitsManager({
 
   function removeRow(index: number) {
     if (rows.length === 1) return;
+    clearSaveStatus();
     setConfirmingMissingWallet(false);
     setRows((prev) => prev.filter((_, i) => i !== index));
   }
@@ -402,7 +408,6 @@ export function SplitsManager({
               size="md"
               className="flex-1"
               onClick={() => void handleSave()}
-              aria-label="Save splits without my wallet as a recipient"
             >
               Save anyway
             </Button>
@@ -415,7 +420,6 @@ export function SplitsManager({
           disabled={!canSave}
           loading={saving}
           onClick={requestSave}
-          aria-label="Save collaborator splits"
         >
           {saving ? "Saving…" : "Save splits"}
         </Button>

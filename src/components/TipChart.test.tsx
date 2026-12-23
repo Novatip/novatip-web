@@ -164,3 +164,15 @@ describe("TipChart – empty state", () => {
     expect(screen.queryByText("No tips in this window yet.")).not.toBeInTheDocument();
   });
 });
+
+describe("TipChart – earned total", () => {
+  it("truncates like every other amount instead of rounding", async () => {
+    timeSeries.mockResolvedValue({
+      series: [{ date: todayKey(), tipCount: 1, amountRaw: "123459999" }],
+    });
+
+    render(<TipChart jwt="jwt" />);
+
+    expect(await screen.findByText("$12.34", { selector: "p" })).toBeInTheDocument();
+  });
+});
