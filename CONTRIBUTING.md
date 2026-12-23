@@ -19,7 +19,7 @@ npm install
 cp .env.example .env.local   # NEXT_PUBLIC_TIP_SPLITTER_CONTRACT_ID is required
 ```
 
-For working on the SDK locally, see the [SDK development section in the README](./README.md#working-on-novatipsdk-locally).
+For working on the SDK locally, see the [SDK development section in the README](./README.md#working-on-the-sdk-locally).
 
 ## Accessibility
 
