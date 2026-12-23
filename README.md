@@ -322,13 +322,17 @@ to the 56-character Soroban contract address returned when you deployed the
 
 ### `Cannot find module '@novatip/sdk'` (or its type declarations)
 
-**Cause:** The SDK is declared as a `file:../novatip-sdk` dependency, so it
-resolves to a sibling directory checkout rather than a registry package. The
-package exports from `./dist/index.js` — if that folder does not exist yet
-(a fresh clone has no `dist/`), Node cannot resolve the import and `npm run dev`
-fails before the server starts.
+**Cause:** The SDK is pinned to a GitHub commit in `package.json`. If `npm install`
+fails to fetch it (network error, stale `node_modules`, or outdated lockfile), the
+import breaks.
 
 **Fix:**
+
+    rm -rf node_modules package-lock.json
+    npm install
+
+If you are working on the SDK locally and switched to `file:../novatip-sdk`, the
+package exports from `./dist/index.js` — that folder must exist:
 
     # in the sibling SDK checkout
     cd ../novatip-sdk
@@ -339,6 +343,9 @@ fails before the server starts.
     cd ../novatip-web
     npm install     # re-links the built package into node_modules
     npm run dev
+
+See [SDK dependency: commit pin and bump workflow](#sdk-dependency-commit-pin-and-bump-workflow)
+for the full story.
 
 ---
 
@@ -364,10 +371,9 @@ is detected at signing time, after the transaction has already been built and
 simulated — the error only appears when the user clicks **Tip**.
 
 **Fix:** Open Freighter, go to **Settings → Network**, and switch to the same
-network the app uses. For local development that is almost always **Testnet**. If
-you are running against a private Futurenet node, set
-`NEXT_PUBLIC_STELLAR_NETWORK=futurenet` (and `NEXT_PUBLIC_USDC_CONTRACT_ID` to
-match) in `.env.local`.
+network the app uses. For local development that is almost always **Testnet**. The
+app accepts `testnet`, `mainnet` or `local`. If you are running against a private
+local node, set `NEXT_PUBLIC_STELLAR_NETWORK=local` in `.env.local`.
 
 ---
 
@@ -724,7 +730,7 @@ against the constants in `src/contexts/WalletContext.tsx`, `src/lib/theme.ts`,
 | `novatip_pk` | Connected wallet's public key (Stellar address). Identifies which account is connected for tipping and dashboard access. | Explicit disconnect or any 401 response. | No — public keys are inherently public. |
 | `novatip_theme` | User's explicit theme preference: `"light"`, `"dark"`, or absent (meaning "system"). | Switching back to system preference removes the key. | No. |
 | `novatip_last_tip_amount` | The last amount entered in the tip picker. Pre-fills the amount field on the next visit. | Never removed automatically. Invalid values (non-numeric, exceeds ceiling) are ignored on read. | No. |
-| `novatip_chart_window` | The tip chart's last window in days: `7`, `14` or `30`. The chart opens on it the next visit. | Never removed automatically. Invalid values are ignored on read and the default of 30 days is used. | No. |
+| `novatip_chart_window` | The tip chart's last window in days: `7`, `14`, `30` or `90`. The chart opens on it the next visit. | Never removed automatically. Invalid values are ignored on read and the default of 30 days is used. | No. |
 | `novatip_chart_mode` | The tip chart's last view: `"count"` or `"amount"`. | Never removed automatically. Invalid values are ignored on read and the default of `"count"` is used. | No. |
 
 ### Which keys to clear when debugging

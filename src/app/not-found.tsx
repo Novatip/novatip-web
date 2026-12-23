@@ -10,6 +10,7 @@
 
 import type { Metadata } from "next";
 import { Header } from "@/components/Header";
+import { Footer } from "@/components/Footer";
 import { Card } from "@/components/ui/Card";
 import { LinkButton } from "@/components/ui/LinkButton";
 
@@ -57,6 +58,8 @@ export default function NotFound() {
           </div>
         </Card>
       </main>
+
+      <Footer />
     </>
   );
 }

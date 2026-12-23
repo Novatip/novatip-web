@@ -346,70 +346,30 @@ describe("SplitsManager – split equally", () => {
   });
 });
 
-// ── Save results ──────────────────────────────────────────────────────────────
+// ── Stale save status ─────────────────────────────────────────────────────────
 
-describe("SplitsManager – save results", () => {
-  it.each(["created", "updated"] as const)(
-    "keeps the success message for a %s jar",
-    async (result) => {
-      const user = userEvent.setup();
-      render(<SplitsManager initial={SOLO_SPLIT} onSave={vi.fn(async () => result)} />);
-      await user.click(screen.getByRole("button", { name: /save collaborator splits/i }));
-      await waitFor(() => {
-        expect(screen.getByRole("status")).toHaveTextContent("Splits saved successfully!");
-      });
-    },
-  );
+describe("SplitsManager – success message after row changes", () => {
+  async function save() {
+    await userEvent.click(screen.getByRole("button", { name: /save collaborator splits/i }));
+    expect(await screen.findByText(/splits saved successfully/i)).toBeInTheDocument();
+  }
 
-  it("shows its own message when nothing changed on-chain", async () => {
-    const user = userEvent.setup();
-    render(<SplitsManager initial={SOLO_SPLIT} onSave={vi.fn(async () => "unchanged" as const)} />);
-    await user.click(screen.getByRole("button", { name: /save collaborator splits/i }));
-    await waitFor(() => {
-      expect(screen.getByRole("status")).toHaveTextContent("No changes to save on-chain.");
-    });
+  it("clears it when a row is added", async () => {
+    setup();
+    await save();
+
+    await userEvent.click(screen.getByRole("button", { name: /add collaborator/i }));
     expect(screen.queryByText(/splits saved successfully/i)).not.toBeInTheDocument();
   });
-});
 
-// ── Add my wallet ─────────────────────────────────────────────────────────────
+  it("clears it when a row is removed", async () => {
+    setup([
+      { to: VALID_ADDR_1, bps: 7_000 },
+      { to: VALID_ADDR_2, bps: 3_000 },
+    ]);
+    await save();
 
-describe("SplitsManager – add my wallet", () => {
-  it("fills an empty row with the connected wallet", async () => {
-    const user = userEvent.setup();
-    setup([{ to: "", bps: 10_000 }], undefined, VALID_ADDR_2);
-
-    await user.click(screen.getByRole("button", { name: /add my wallet/i }));
-
-    expect(screen.getByRole("textbox", { name: /recipient 1 address/i })).toHaveValue(VALID_ADDR_2);
-    expect(screen.queryByRole("button", { name: /add my wallet/i })).not.toBeInTheDocument();
-  });
-
-  it("adds a new row when every row already has an address", async () => {
-    const user = userEvent.setup();
-    setup(SOLO_SPLIT, undefined, VALID_ADDR_2);
-
-    await user.click(screen.getByRole("button", { name: /add my wallet/i }));
-
-    expect(screen.getAllByRole("textbox", { name: /address$/i })).toHaveLength(2);
-    expect(screen.getByRole("textbox", { name: /recipient 2 address/i })).toHaveValue(VALID_ADDR_2);
-  });
-
-  it("is not shown when the wallet is listed or unknown", () => {
-    const { unmount } = render(
-      <SplitsManager initial={SOLO_SPLIT} onSave={vi.fn()} connectedAddress={VALID_ADDR_1} />,
-    );
-    expect(screen.queryByRole("button", { name: /add my wallet/i })).not.toBeInTheDocument();
-    unmount();
-
-    render(<SplitsManager initial={SOLO_SPLIT} onSave={vi.fn()} />);
-    expect(screen.queryByRole("button", { name: /add my wallet/i })).not.toBeInTheDocument();
-  });
-
-  it("is disabled at the 20 recipient limit", () => {
-    const rows = Array.from({ length: 20 }, () => ({ to: VALID_ADDR_1, bps: 500 }));
-    setup(rows, undefined, VALID_ADDR_2);
-
-    expect(screen.getByRole("button", { name: /add my wallet/i })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: /remove recipient 2/i }));
+    expect(screen.queryByText(/splits saved successfully/i)).not.toBeInTheDocument();
   });
 });

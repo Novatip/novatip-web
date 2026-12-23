@@ -47,7 +47,8 @@ export function AmountPicker({
 
   function handleCustomChange(e: React.ChangeEvent<HTMLInputElement>) {
     // Allow only valid decimal input
-    const raw = e.target.value.replace(/[^0-9.]/g, "");
+    // A comma is the decimal key on many keypads, so read it as a dot.
+    const raw = e.target.value.replace(/,/g, ".").replace(/[^0-9.]/g, "");
     // Prevent more than one decimal point
     const parts = raw.split(".");
     let clean = parts.length > 2 ? `${parts[0]}.${parts.slice(1).join("")}` : raw;

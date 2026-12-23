@@ -169,6 +169,18 @@ describe("AmountPicker – custom input sanitisation", () => {
     expect(onChange).toHaveBeenCalledWith("1.23");
   });
 
+  it("treats a comma as a decimal point", () => {
+    const onChange = vi.fn();
+    render(<AmountPicker value="" onChange={onChange} />);
+    const input = screen.getByLabelText(/enter custom tip amount/i);
+
+    fireEvent.change(input, { target: { value: "2,5" } });
+    expect(onChange).toHaveBeenCalledWith("2.5");
+
+    fireEvent.change(input, { target: { value: "1,2,3" } });
+    expect(onChange).toHaveBeenLastCalledWith("1.23");
+  });
+
   it("allows a clean decimal value through unchanged", () => {
     const onChange = vi.fn();
     render(<AmountPicker value="" onChange={onChange} />);
