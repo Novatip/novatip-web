@@ -42,6 +42,7 @@ anchor links that GitHub generates automatically from headings.
 CI runs exactly these, so run them locally first:
 
 ```bash
+npm run format:check
 npm run lint
 npm run typecheck
 npm test
