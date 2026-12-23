@@ -1025,7 +1025,9 @@ The project uses [Vitest](https://vitest.dev) with [React Testing Library](https
 
 **Running a single test by name**
 
-    npx vitest run -t "timeAgo returns just now for recent timestamps"
+    npx vitest run -t "returns 'just now' for a timestamp exactly at now"
+
+    `-t` matches part of the full test name, so a shorter pattern such as `-t "just now"` also works.
 
 In watch mode, press `p` to filter by filename or `t` to filter by test name.
 
