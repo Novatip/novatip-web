@@ -322,23 +322,14 @@ to the 56-character Soroban contract address returned when you deployed the
 
 ### `Cannot find module '@novatip/sdk'` (or its type declarations)
 
-**Cause:** The SDK is declared as a `file:../novatip-sdk` dependency, so it
-resolves to a sibling directory checkout rather than a registry package. The
-package exports from `./dist/index.js` — if that folder does not exist yet
-(a fresh clone has no `dist/`), Node cannot resolve the import and `npm run dev`
-fails before the server starts.
+**Cause:** Dependencies were not installed (or `node_modules` is stale). `@novatip/sdk` is pinned to an exact commit in `package.json`, so a plain install fetches and builds it — no sibling checkout is needed.
 
-**Fix:**
+**Fix:** Reinstall from the lockfile, then restart the dev server:
 
-    # in the sibling SDK checkout
-    cd ../novatip-sdk
-    npm install
-    npm run build
-
-    # back in this repo
-    cd ../novatip-web
-    npm install     # re-links the built package into node_modules
-    npm run dev
+```bash
+npm ci
+npm run dev
+```
 
 ---
 
