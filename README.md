@@ -364,10 +364,7 @@ is detected at signing time, after the transaction has already been built and
 simulated — the error only appears when the user clicks **Tip**.
 
 **Fix:** Open Freighter, go to **Settings → Network**, and switch to the same
-network the app uses. For local development that is almost always **Testnet**. If
-you are running against a private Futurenet node, set
-`NEXT_PUBLIC_STELLAR_NETWORK=futurenet` (and `NEXT_PUBLIC_USDC_CONTRACT_ID` to
-match) in `.env.local`.
+network the app uses. For local development that is almost always **Testnet**.
 
 ---
 
