@@ -142,7 +142,7 @@ export default function WebhooksPage() {
 
     try {
       const r = await webhookApi.rotateSecret(jwt, id);
-      setNewSecret({ webhookId: id, secret: r.secret });
+      setNewSecret({ webhookId: id, secret: r.webhook.secret });
       setSecretContext("rotated");
     } catch (e: unknown) {
       // Error handled silently

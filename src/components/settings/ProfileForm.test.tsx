@@ -145,6 +145,40 @@ describe("ProfileForm – clearing fields", () => {
     expect((avatarInput as HTMLInputElement).value).toBe("");
   });
 
+  it("omits email when the email field was not touched", async () => {
+    const user = userEvent.setup();
+    mockCreatorApi.updateProfile.mockResolvedValue({ creator: MOCK_CREATOR });
+
+    render(<ProfileForm jwt="mock-jwt" creator={MOCK_CREATOR} onUpdate={vi.fn()} />);
+
+    await user.type(screen.getByLabelText(/bio/i), " more");
+    await user.click(screen.getByRole("button", { name: /save changes/i }));
+
+    await waitFor(() => {
+      expect(mockCreatorApi.updateProfile).toHaveBeenCalled();
+    });
+    const payload = mockCreatorApi.updateProfile.mock.calls[0][1];
+    expect("email" in payload).toBe(false);
+  });
+
+  it("sends null when clearing an email that had a value", async () => {
+    const user = userEvent.setup();
+    const creatorWithEmail = { ...MOCK_CREATOR, email: "tips@example.com" };
+    mockCreatorApi.updateProfile.mockResolvedValue({ creator: MOCK_CREATOR });
+
+    render(<ProfileForm jwt="mock-jwt" creator={creatorWithEmail} onUpdate={vi.fn()} />);
+
+    await user.clear(screen.getByLabelText(/notification email/i));
+    await user.click(screen.getByRole("button", { name: /save changes/i }));
+
+    await waitFor(() => {
+      expect(mockCreatorApi.updateProfile).toHaveBeenCalledWith(
+        "mock-jwt",
+        expect.objectContaining({ email: null }),
+      );
+    });
+  });
+
   it("preserves the hint about blank avatar URL", async () => {
     render(<ProfileForm jwt="mock-jwt" creator={MOCK_CREATOR} onUpdate={vi.fn()} />);
 

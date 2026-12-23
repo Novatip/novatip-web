@@ -159,7 +159,9 @@ export function ProfileForm({ jwt, creator, onUpdate, disabled = false }: Profil
         displayName: displayName.trim() || null,
         bio: bio.trim() || null,
         avatarUrl: avatarUrl.trim() || null,
-        email: email.trim() || null,
+        // Leave the key out when untouched: the public creator endpoint omits
+        // the saved address, so sending null would delete it.
+        ...(email !== (creator.email ?? "") ? { email: email.trim() || null } : {}),
       });
       onUpdate(r.creator);
       setDisplayName(r.creator.displayName ?? "");
