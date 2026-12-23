@@ -11,7 +11,7 @@
  *   5. Error → inline error message with retry
  */
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useWallet } from "@/contexts/WalletContext";
 import { AmountPicker } from "@/components/AmountPicker";
 import { TipSuccess } from "@/components/TipSuccess";
@@ -57,6 +57,12 @@ export function TipForm({ jarId, slug, splits = [], initialAmount }: TipFormProp
   const [txAmount, setTxAmount] = useState("");
   const [balance, setBalance] = useState<bigint | null>(null);
 
+  // The confirmation panel replaces the Send button, so focus has to be moved
+  // into the panel and handed back to the button when the supporter cancels.
+  const confirmRef = useRef<HTMLDivElement>(null);
+  const sendButtonRef = useRef<HTMLButtonElement>(null);
+  const restoreFocusRef = useRef(false);
+
   // Read the supporter's USDC balance on the input step, so an unaffordable
   // amount can be caught here instead of surfacing as an opaque wallet/chain
   // rejection after they've already signed.
@@ -86,6 +92,15 @@ export function TipForm({ jarId, slug, splits = [], initialAmount }: TipFormProp
   useEffect(() => {
     setAmount(initialAmount ?? getLastTipAmount());
   }, [initialAmount]);
+
+  useEffect(() => {
+    if (step === "confirm") {
+      confirmRef.current?.focus();
+    } else if (restoreFocusRef.current) {
+      restoreFocusRef.current = false;
+      sendButtonRef.current?.focus();
+    }
+  }, [step]);
 
   // ── Validation ─────────────────────────────────────────────────────────────
   const stroops = (() => {
@@ -180,6 +195,11 @@ export function TipForm({ jarId, slug, splits = [], initialAmount }: TipFormProp
     } else {
       void handleTip();
     }
+  }
+
+  function cancelConfirm() {
+    restoreFocusRef.current = true;
+    setStep("input");
   }
 
   // ── Success state ──────────────────────────────────────────────────────────
@@ -285,18 +305,18 @@ export function TipForm({ jarId, slug, splits = [], initialAmount }: TipFormProp
         {/* CTA */}
         {isConnected ? (
           step === "confirm" ? (
-            <div className="rounded-xl bg-warning/10 border border-warning/20 px-4 py-3 flex flex-col gap-3">
+            <div
+              ref={confirmRef}
+              tabIndex={-1}
+              role="alert"
+              className="rounded-xl bg-warning/10 border border-warning/20 px-4 py-3 flex flex-col gap-3 focus:outline-none focus:ring-2 focus:ring-brand-500/50"
+            >
               <p className="text-sm text-fg">
                 That&rsquo;s <span className="font-semibold text-accent">${amount} USDC</span> —
                 unusually large for a tip. Once signed, it can&rsquo;t be undone.
               </p>
               <div className="flex gap-2">
-                <Button
-                  variant="ghost"
-                  size="md"
-                  className="flex-1"
-                  onClick={() => setStep("input")}
-                >
+                <Button variant="ghost" size="md" className="flex-1" onClick={cancelConfirm}>
                   Cancel
                 </Button>
                 <Button
@@ -312,6 +332,7 @@ export function TipForm({ jarId, slug, splits = [], initialAmount }: TipFormProp
             </div>
           ) : (
             <Button
+              ref={sendButtonRef}
               size="lg"
               className="w-full"
               disabled={step !== "error" && !canSubmit}

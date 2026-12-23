@@ -313,6 +313,26 @@ describe("SplitsManager – missing wallet warning", () => {
 
     expect(screen.getByText(new RegExp(shortenAddress(VALID_ADDR_2)))).toBeInTheDocument();
   });
+
+  it("moves focus into the warning when it opens", async () => {
+    const user = userEvent.setup();
+    setup(SOLO_SPLIT, () => Promise.resolve(), VALID_ADDR_2);
+    await user.click(screen.getByRole("button", { name: /save collaborator splits/i }));
+
+    const warning = screen.getByRole("alert");
+    expect(warning).toHaveTextContent(/isn.t one of these recipients/i);
+    expect(warning).toHaveFocus();
+  });
+
+  it("returns focus to the Save button when 'Go back' is clicked", async () => {
+    const user = userEvent.setup();
+    setup(SOLO_SPLIT, () => Promise.resolve(), VALID_ADDR_2);
+    await user.click(screen.getByRole("button", { name: /save collaborator splits/i }));
+    await user.click(screen.getByRole("button", { name: /go back/i }));
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /save collaborator splits/i })).toHaveFocus();
+  });
 });
 
 // ── Row field updates ─────────────────────────────────────────────────────────
