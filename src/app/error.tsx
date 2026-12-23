@@ -18,6 +18,7 @@
 
 import { useEffect } from "react";
 import { Header } from "@/components/Header";
+import { Footer } from "@/components/Footer";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { LinkButton } from "@/components/ui/LinkButton";
@@ -88,6 +89,8 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
           </div>
         </Card>
       </main>
+
+      <Footer />
     </>
   );
 }

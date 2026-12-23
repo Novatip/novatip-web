@@ -25,6 +25,7 @@
 
 import type { Metadata } from "next";
 import { Header } from "@/components/Header";
+import { Footer } from "@/components/Footer";
 import { Card } from "@/components/ui/Card";
 import { LinkButton } from "@/components/ui/LinkButton";
 import { ClaimNameLink } from "./ClaimNameLink";
@@ -77,6 +78,8 @@ export default function CreatorNotFound() {
           </div>
         </Card>
       </main>
+
+      <Footer />
     </>
   );
 }
