@@ -482,6 +482,9 @@ export interface WebhookDelivery {
   status: number;
   attempt: number;
   createdAt: string;
+  success?: boolean;
+  /** The receiver's reply, or the transport error. */
+  response?: string | null;
 }
 
 export const webhookApi = {

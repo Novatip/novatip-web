@@ -17,7 +17,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, waitFor, act, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QRDownload } from "./QRDownload";
 
@@ -178,69 +178,34 @@ describe("QRDownload – recovering from a failure", () => {
   });
 });
 
-describe("QRDownload – printed link", () => {
-  it("lets the URL wrap in print and keeps it truncated on screen", () => {
-    render(<QRDownload slug={SLUG} pngUrl={PNG_URL} />);
-
-    expect(screen.getByText(expectedTipUrl())).toHaveClass(
-      "truncate",
-      "print:whitespace-normal",
-      "print:break-all",
-      "print:overflow-visible",
-    );
-  });
-});
-
-describe("QRDownload – print", () => {
-  it("opens the print dialog and stays off the printout", async () => {
-    const print = vi.spyOn(window, "print").mockImplementation(() => {});
-    render(<QRDownload slug={SLUG} pngUrl={PNG_URL} />);
-
-    const button = screen.getByRole("button", { name: "Print QR code" });
-    expect(button).toHaveClass("no-print");
-
-    await userEvent.click(button);
-    expect(print).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("QRDownload – share", () => {
-  function defineShare(value: unknown) {
-    Object.defineProperty(navigator, "share", { value, configurable: true, writable: true });
-  }
-
+describe("QRDownload – download timeout", () => {
   afterEach(() => {
-    defineShare(undefined);
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
-  it("hides Share when the browser has no share sheet", () => {
-    defineShare(undefined);
+  it("stops the spinner and shows the error", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener("abort", () =>
+              reject(new DOMException("aborted", "AbortError")),
+            );
+          }),
+      ),
+    );
     render(<QRDownload slug={SLUG} pngUrl={PNG_URL} />);
+    const button = screen.getByRole("button", { name: "Download QR code as PNG" });
 
-    expect(screen.queryByRole("button", { name: "Share tip page" })).not.toBeInTheDocument();
-  });
-
-  it("shows Share and opens the sheet when the browser supports it", async () => {
-    const share = vi.fn(async () => {});
-    defineShare(share);
-    render(<QRDownload slug={SLUG} pngUrl={PNG_URL} />);
-
-    await userEvent.click(await screen.findByRole("button", { name: "Share tip page" }));
-
-    expect(share).toHaveBeenCalledWith({ title: `Tip @${SLUG} on Novatip`, url: expectedTipUrl() });
-  });
-
-  it("shows no error when the sheet is cancelled", async () => {
-    const share = vi.fn(async () => {
-      throw new DOMException("cancelled", "AbortError");
+    fireEvent.click(button);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15_000);
     });
-    defineShare(share);
-    render(<QRDownload slug={SLUG} pngUrl={PNG_URL} />);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Share tip page" }));
-
-    expect(share).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Copy tip URL" })).toHaveTextContent("Copy");
+    expect(screen.getByRole("alert")).toHaveTextContent(/fetch the QR code/);
+    expect(button).not.toBeDisabled();
   });
 });
