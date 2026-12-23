@@ -95,6 +95,16 @@ describe("request() error handling", () => {
     });
   });
 
+  it("falls back to UNKNOWN/statusText when the error body is null", async () => {
+    fetchSpy.mockResolvedValueOnce(makeFetchResponse(500, null, "Internal Server Error"));
+
+    await expect(authApi.challenge("G_FAKE")).rejects.toMatchObject({
+      status: 500,
+      code: "UNKNOWN",
+      message: "Internal Server Error",
+    });
+  });
+
   it("returns undefined for 204 No Content without calling .json()", async () => {
     const jsonSpy = vi.fn();
     fetchSpy.mockResolvedValueOnce({
@@ -231,6 +241,20 @@ describe("401 handling", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(makeFetchResponse(401, {})));
 
     await expect(analyticsApi.totals("stale-jwt")).rejects.toBeInstanceOf(ApiError);
+
+    expect(seen).toHaveBeenCalledTimes(1);
+    off();
+  });
+
+  it("broadcasts session expiry for a 401 with a null error body", async () => {
+    const seen = vi.fn();
+    const off = onUnauthorized(seen);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(makeFetchResponse(401, null)));
+
+    await expect(analyticsApi.totals("stale-jwt")).rejects.toMatchObject({
+      status: 401,
+      code: "UNKNOWN",
+    });
 
     expect(seen).toHaveBeenCalledTimes(1);
     off();

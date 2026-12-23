@@ -196,7 +196,11 @@ async function request<T>(path: string, init: RequestOptions = {}, jwt?: string)
   emitConnectionSuccess();
 
   if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    const parsedBody: unknown = await res.json().catch(() => ({}));
+    const body =
+      typeof parsedBody === "object" && parsedBody !== null && !Array.isArray(parsedBody)
+        ? (parsedBody as Record<string, unknown>)
+        : {};
     const err = body["error"] as Record<string, unknown> | undefined;
 
     // A 401 from any endpoint means the session is no longer valid, whether
