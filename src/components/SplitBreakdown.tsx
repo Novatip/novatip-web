@@ -27,7 +27,7 @@ export function SplitBreakdown({ splits }: SplitBreakdownProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Where tips go</CardTitle>
+        <CardTitle level={2}>Where tips go</CardTitle>
       </CardHeader>
       <ul className="space-y-3" aria-label="Split breakdown">
         {splits.map((split, i) => {

@@ -52,6 +52,8 @@ export function AmountPicker({
     // Prevent more than one decimal point
     const parts = raw.split(".");
     let clean = parts.length > 2 ? `${parts[0]}.${parts.slice(1).join("")}` : raw;
+    // Read ".5" as "0.5" so a leading dot is a valid amount.
+    if (clean.startsWith(".")) clean = `0${clean}`;
     // USDC on Stellar supports 7 decimal places — anything finer
     // cannot be represented, so prevent excess precision as the user types.
     if (clean.includes(".")) {
@@ -72,7 +74,9 @@ export function AmountPicker({
     }
   })();
   const exceedsCeiling = isCustom && !!value && Number(value) > MAX_CUSTOM_TIP_USDC;
-  const showAmountError = isCustom && !!value && !amountValid;
+  // "2." is an amount still being typed, not an error; Send stays disabled until it is complete.
+  const isTypingDecimal = /^\d+\.$/.test(value);
+  const showAmountError = isCustom && !!value && !amountValid && !isTypingDecimal;
 
   const insufficientBalance = (() => {
     if (balance === null || !amountValid) return false;
@@ -142,7 +146,7 @@ export function AmountPicker({
             "placeholder:text-fg-dim focus:outline-none focus:ring-2 transition-all duration-200",
             "disabled:opacity-50 disabled:cursor-not-allowed",
             isCustom && value
-              ? amountValid
+              ? !showAmountError
                 ? "border-brand-500/50 focus:ring-brand-500/40"
                 : "border-danger/50 focus:ring-danger/30"
               : "border-hairline focus:ring-brand-500/40",

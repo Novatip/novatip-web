@@ -275,3 +275,27 @@ describe("AmountPicker – accessible validation", () => {
     expect(input).not.toHaveAttribute("aria-describedby");
   });
 });
+
+// ── Partial decimals ──────────────────────────────────────────────────────────
+
+describe("AmountPicker – partial decimals", () => {
+  it("shows no error while a trailing dot is typed", () => {
+    const { rerender } = render(<AmountPicker value="" onChange={vi.fn()} />);
+    const input = screen.getByLabelText(/enter custom tip amount/i);
+    fireEvent.focus(input);
+    rerender(<AmountPicker value="2." onChange={vi.fn()} />);
+
+    expect(input).toHaveAttribute("aria-invalid", "false");
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("reads a leading dot as 0.", () => {
+    const onChange = vi.fn();
+    render(<AmountPicker value="" onChange={onChange} />);
+    fireEvent.change(screen.getByLabelText(/enter custom tip amount/i), {
+      target: { value: ".5" },
+    });
+
+    expect(onChange).toHaveBeenCalledWith("0.5");
+  });
+});
