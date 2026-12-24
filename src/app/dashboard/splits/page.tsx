@@ -38,7 +38,7 @@ export default function SplitsPage() {
     if (!jwt || !creator || !publicKey) {
       throw new Error("Your profile is not loaded. Reload the page and try again.");
     }
-    await syncJarToChain({
+    const syncResult = await syncJarToChain({
       owner: publicKey,
       jarId: creator.jarId,
       splits,
