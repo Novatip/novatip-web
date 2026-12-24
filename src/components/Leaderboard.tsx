@@ -137,17 +137,13 @@ function SupporterRow({ supporter, rank }: SupporterRowProps) {
       )}
     >
       {/* Rank. The medal is decoration on top of the rank, so it is hidden from
-          assistive technology — otherwise the first row announces both the
-          label and the emoji, e.g. "Rank 1, first place medal". */}
-      <span
-        className="w-6 shrink-0 text-center text-sm tabular-nums"
-        aria-label={`Rank ${rank + 1}`}
-      >
+          assistive technology; the rank itself is exposed as visually hidden
+          text because a label on a generic span is not reliably announced. */}
+      <span className="w-6 shrink-0 text-center text-sm tabular-nums">
         <span aria-hidden="true">
-          {medal ?? (
-            <span className="font-mono text-xs text-fg-dim">{rank + 1}</span>
-          )}
+          {medal ?? <span className="font-mono text-xs text-fg-dim">{rank + 1}</span>}
         </span>
+        <span className="sr-only">Rank {rank + 1}</span>
       </span>
 
       {/* Address + copy control */}

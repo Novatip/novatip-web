@@ -41,6 +41,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Validated required environment variables at build time to catch configuration errors early
 
 ### Fixed
+- Large-tip confirmation and missing-wallet warning move focus into the prompt and return it to the button when cancelled
+- Leaderboard ranks are exposed as text to screen readers, with medals hidden from assistive technology
 - Primary button and dim text colours now meet 4.5:1 contrast in both themes
 - Address copy button returns to idle after a failed copy
 - Overview cards show a dash instead of zero when the totals request fails
