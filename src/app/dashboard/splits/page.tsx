@@ -34,8 +34,11 @@ export default function SplitsPage() {
    * registration existed. Their first save here creates the jar.
    */
   async function handleSave(splits: Split[]) {
-    if (!jwt || !creator || !publicKey) return;
-    const syncResult = await syncJarToChain({
+    // Throwing keeps the editor from reporting a save that never happened.
+    if (!jwt || !creator || !publicKey) {
+      throw new Error("Your profile is not loaded. Reload the page and try again.");
+    }
+    await syncJarToChain({
       owner: publicKey,
       jarId: creator.jarId,
       splits,
@@ -57,29 +60,32 @@ export default function SplitsPage() {
 
       {error && <ErrorPanel message={error} onRetry={fetchCreator} retrying={loading} />}
 
-      <Card>
-        <CardHeader>
-          <CardTitle level={2}>Split configuration</CardTitle>
-        </CardHeader>
+      {/* Without a profile there is nothing to edit; only the error and retry show. */}
+      {(loading || creator) && (
+        <Card>
+          <CardHeader>
+            <CardTitle level={2}>Split configuration</CardTitle>
+          </CardHeader>
 
-        {loading ? (
-          <div className="space-y-3 animate-pulse">
-            {[1, 2].map((i) => (
-              <div key={i} className="flex gap-3">
-                <div className="flex-1 h-10 rounded-xl bg-hairline" />
-                <div className="w-28 h-10 rounded-xl bg-hairline" />
-                <div className="w-6 h-10 rounded bg-hairline" />
-              </div>
-            ))}
-          </div>
-        ) : (
-          <SplitsManager
-            initial={creator?.splits ?? []}
-            onSave={handleSave}
-            connectedAddress={publicKey ?? undefined}
-          />
-        )}
-      </Card>
+          {loading ? (
+            <div className="space-y-3 animate-pulse">
+              {[1, 2].map((i) => (
+                <div key={i} className="flex gap-3">
+                  <div className="flex-1 h-10 rounded-xl bg-hairline" />
+                  <div className="w-28 h-10 rounded-xl bg-hairline" />
+                  <div className="w-6 h-10 rounded bg-hairline" />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <SplitsManager
+              initial={creator?.splits ?? []}
+              onSave={handleSave}
+              connectedAddress={publicKey ?? undefined}
+            />
+          )}
+        </Card>
+      )}
 
       <div className="rounded-xl bg-surface-strong border border-hairline px-4 py-3">
         <p className="text-xs text-fg-faint">
