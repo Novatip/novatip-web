@@ -43,7 +43,7 @@ export default function SettingsPage() {
       {loading && (
         <Card glass={false}>
           <CardHeader>
-            <CardTitle>Public profile</CardTitle>
+            <CardTitle level={2}>Public profile</CardTitle>
           </CardHeader>
           <div className="flex flex-col gap-4 animate-pulse">
             <div className="flex items-center gap-4">
@@ -67,7 +67,7 @@ export default function SettingsPage() {
       {/* Public link */}
       <Card>
         <CardHeader>
-          <CardTitle>Your link</CardTitle>
+          <CardTitle level={2}>Your link</CardTitle>
         </CardHeader>
         {loading ? (
           <div className="h-5 w-48 rounded bg-hairline animate-pulse" />

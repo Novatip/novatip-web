@@ -189,7 +189,7 @@ export function ProfileForm({ jwt, creator, onUpdate, disabled = false }: Profil
     <form onSubmit={handleProfileSave} noValidate>
       <Card glass={false}>
         <CardHeader>
-          <CardTitle>Public profile</CardTitle>
+          <CardTitle level={2}>Public profile</CardTitle>
         </CardHeader>
 
         <div className="flex flex-col gap-5">

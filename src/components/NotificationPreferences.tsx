@@ -181,7 +181,7 @@ export function NotificationPreferences({ jwt }: NotificationPreferencesProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Notification preferences</CardTitle>
+        <CardTitle level={2}>Notification preferences</CardTitle>
       </CardHeader>
 
       <div className="flex flex-col gap-3 px-4 pb-4">
