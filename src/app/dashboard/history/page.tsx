@@ -40,14 +40,14 @@ function MessageCell({
 
   if (!message) {
     return (
-      <span role="cell" className="col-span-4 text-sm text-fg-dim italic">
+      <span role="cell" className="order-last col-span-3 text-sm text-fg-dim italic sm:order-none sm:col-span-4">
         No message
       </span>
     );
   }
 
   return (
-    <span role="cell" className="col-span-4 min-w-0 text-sm">
+    <span role="cell" className="order-last col-span-3 min-w-0 text-sm sm:order-none sm:col-span-4">
       <button
         type="button"
         title={message}
@@ -82,7 +82,7 @@ function SenderCell({ address }: { address: string }) {
   const explorerUrl = getExplorerUrl(address);
 
   return (
-    <span role="cell" className="col-span-4 font-mono text-sm text-fg-muted truncate">
+    <span role="cell" className="min-w-0 font-mono text-sm text-fg-muted truncate sm:col-span-4">
       {explorerUrl ? (
         <a
           href={explorerUrl}
@@ -293,7 +293,7 @@ export default function HistoryPage() {
           <div role="rowgroup">
             <div
               role="row"
-              className="grid grid-cols-12 gap-4 pb-3 border-b border-hairline text-xs text-fg-faint uppercase tracking-wider"
+              className="sr-only sm:not-sr-only grid grid-cols-12 gap-4 pb-3 border-b border-hairline text-xs text-fg-faint uppercase tracking-wider"
             >
               <span role="columnheader" className="col-span-4">
                 From
@@ -338,7 +338,7 @@ export default function HistoryPage() {
                 <div
                   key={tip.id}
                   role="row"
-                  className="grid grid-cols-12 gap-4 py-3 hover:bg-surface-strong transition-colors rounded-lg"
+                  className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-4 gap-y-1 py-3 hover:bg-surface-strong transition-colors rounded-lg sm:grid-cols-12 sm:gap-4"
                 >
                   {/* Sender */}
                   <SenderCell address={tip.fromAddress} />
@@ -346,7 +346,7 @@ export default function HistoryPage() {
                   {/* Amount */}
                   <span
                     role="cell"
-                    className="col-span-2 text-right text-sm font-semibold text-accent"
+                    className="text-right text-sm font-semibold text-accent sm:col-span-2"
                   >
                     ${formatRawUsdc(tip.amount, 2)}
                   </span>
@@ -359,7 +359,7 @@ export default function HistoryPage() {
                   />
 
                   {/* Time */}
-                  <span role="cell" className="col-span-2 text-right">
+                  <span role="cell" className="text-right sm:col-span-2">
                     <TimeAgo iso={tip.ledgerAt} className="text-xs text-fg-faint">
                       {timeAgo(tip.ledgerAt)}
                     </TimeAgo>
