@@ -9,7 +9,7 @@
 import { cache } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ApiError, resolverApi, type ResolvedPage } from "@/lib/api";
+import { ApiError, publicApi, resolverApi, type PublicTip, type ResolvedPage } from "@/lib/api";
 import { normalizeSlug } from "@/lib/slug";
 import { getTipUrl } from "@/lib/tipUrl";
 import { isWithinTipCeiling } from "@/lib/tipAmount";
@@ -111,7 +111,15 @@ export default async function TipPage({ params, searchParams }: Props) {
     throw error;
   }
 
-  const { creator, qrPngUrl, recentTips = [] } = data;
+  // A failed feed request must not break the page: fall back to the empty card.
+  let recentTips: PublicTip[] = [];
+  try {
+    recentTips = (await publicApi.recentTips(slug)).tips ?? [];
+  } catch {
+    recentTips = [];
+  }
+
+  const { creator, qrPngUrl } = data;
   const displayName = creator.displayName ?? `@${slug}`;
 
   return (

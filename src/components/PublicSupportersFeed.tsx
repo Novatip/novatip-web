@@ -47,7 +47,7 @@ export function PublicSupportersFeed({ tips }: PublicSupportersFeedProps) {
 
       <ul className="space-y-3" aria-label="Recent supporters">
         {rows.map(({ tip, amount }) => (
-          <li key={tip.id} className="flex items-start gap-3">
+          <li key={tip.txHash} className="flex items-start gap-3">
             <div className="h-8 w-8 rounded-full bg-brand-500/20 flex items-center justify-center shrink-0">
               <span className="text-xs">💸</span>
             </div>

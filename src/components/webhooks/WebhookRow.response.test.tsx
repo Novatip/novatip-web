@@ -17,7 +17,15 @@ afterEach(() => {
 
 async function openDeliveries(response: string) {
   deliveries.mockResolvedValue({
-    deliveries: [{ id: "d1", success: false, response, status: 500, attempt: 1, createdAt: "2026-01-01T00:00:00Z" }],
+    deliveries: [
+      {
+        id: "d1",
+        success: false,
+        response,
+        statusCode: 500,
+        attemptedAt: "2026-01-01T00:00:00Z",
+      },
+    ],
   });
   const view = render(
     <WebhookRow

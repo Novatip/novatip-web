@@ -198,21 +198,13 @@ export function WebhookRow({
                 <ul className="space-y-2">
                   {deliveries.map((d) => (
                     <li key={d.id} className="flex flex-wrap items-center gap-3 text-xs">
-                      <Badge
-                        variant={d.status >= 200 && d.status < 300 ? "success" : "error"}
-                        className="shrink-0"
-                      >
-                        {d.status}
+                      <Badge variant={d.success ? "success" : "error"} className="shrink-0">
+                        {d.statusCode ?? "No response"}
                       </Badge>
-                      <span className="text-fg-subtle">
-                        {d.status >= 200 && d.status < 300 ? "✓" : "✗"}
-                      </span>
-                      <TimeAgo iso={d.createdAt} className="text-fg-faint">
-                        {timeAgo(d.createdAt)}
+                      <span className="text-fg-subtle">{d.success ? "✓" : "✗"}</span>
+                      <TimeAgo iso={d.attemptedAt} className="text-fg-faint">
+                        {timeAgo(d.attemptedAt)}
                       </TimeAgo>
-                      {d.attempt > 1 && (
-                        <span className="text-fg-faint text-xs">(attempt {d.attempt})</span>
-                      )}
                       {/* Rendered as a text node, so it is never parsed as HTML. */}
                       {d.success === false && d.response && (
                         <p className="w-full break-all font-mono text-fg-subtle">
