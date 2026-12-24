@@ -7,6 +7,9 @@
  * block explorer needs the actual time, not just how long ago it happened.
  */
 
+"use client";
+
+import { useEffect, useState } from "react";
 import { formatAbsoluteTime } from "@/lib/time";
 
 interface TimeAgoProps {
@@ -18,8 +21,15 @@ interface TimeAgoProps {
 }
 
 export function TimeAgo({ iso, children, className }: TimeAgoProps) {
+  // Formatted after mount so the tooltip uses the visitor's locale and time
+  // zone, not the server's, and the first client render matches the server HTML.
+  const [title, setTitle] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    setTitle(formatAbsoluteTime(iso));
+  }, [iso]);
+
   return (
-    <time dateTime={iso} title={formatAbsoluteTime(iso)} className={className}>
+    <time dateTime={iso} title={title} className={className}>
       {children}
     </time>
   );

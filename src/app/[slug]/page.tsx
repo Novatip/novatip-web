@@ -47,7 +47,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const slug = normalizeSlug((await params).slug);
 
   try {
-    const { creator, tipUrl } = await resolveCreator(slug);
+    const { creator } = await resolveCreator(slug);
     const title = `Tip ${creator.displayName ?? `@${slug}`} on Novatip`;
     const description = creator.bio ?? `Send USDC tips to @${slug} in seconds on Stellar.`;
 
@@ -56,8 +56,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       description,
       // /alice and /@alice both resolve to this page; naming the bare form as
       // canonical stops search engines indexing them as two separate pages.
-      // Built from the normalised slug, so both URL shapes agree. Left out of
-      // openGraph.url on purpose, which stays the backend's tipUrl.
+      // Built from the normalised slug, so both URL shapes agree. The same URL
+      // feeds openGraph.url so the two can never point at different origins.
       alternates: { canonical: getTipUrl(slug) },
       // No `images` here on purpose. opengraph-image.tsx in this directory is a
       // Next file convention: it generates the preview image for this route and
@@ -67,7 +67,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       openGraph: {
         title,
         description,
-        url: tipUrl,
+        url: getTipUrl(slug),
         siteName: "Novatip",
         type: "profile",
       },
