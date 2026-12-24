@@ -109,7 +109,7 @@ export function WebhookRow({
 
   return (
     <li className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
         <button
           type="button"
           onClick={toggleDeliveries}
@@ -117,53 +117,55 @@ export function WebhookRow({
           aria-label={expanded ? "Hide deliveries" : "Show deliveries"}
           aria-expanded={expanded}
         >
-          <span className={`transition-transform ${expanded ? "rotate-90" : ""}`}>▶</span>
+          <span className={`inline-block transition-transform ${expanded ? "rotate-90" : ""}`}>▶</span>
         </button>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-mono text-fg truncate">{webhook.url}</p>
+          <p className="text-sm font-mono text-fg break-all sm:truncate">{webhook.url}</p>
         </div>
-        <button
-          type="button"
-          onClick={handleToggle}
-          disabled={toggling || disabled}
-          className="shrink-0 group"
-          aria-label={webhook.enabled ? "Disable webhook" : "Enable webhook"}
-        >
-          <Badge
-            variant={webhook.enabled ? "success" : "default"}
-            className="cursor-pointer group-hover:opacity-80 transition-opacity"
+        <div className="flex basis-full flex-wrap items-center gap-2 pl-8 sm:contents">
+          <button
+            type="button"
+            onClick={handleToggle}
+            disabled={toggling || disabled}
+            className="shrink-0 group"
+            aria-label={webhook.enabled ? "Disable webhook" : "Enable webhook"}
           >
-            {toggling ? "..." : webhook.enabled ? "active" : "disabled"}
-          </Badge>
-        </button>
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={disabled}
-          onClick={() => onRotate(webhook.id, webhook.url)}
-          aria-label={`Rotate secret for ${webhook.url}`}
-        >
-          Rotate secret
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
-          loading={pinging}
-          disabled={pinging || disabled}
-          onClick={handlePing}
-          aria-label={`Test webhook ${webhook.url}`}
-        >
-          {pinging ? "Testing…" : "Test"}
-        </Button>
-        <Button
-          variant="danger"
-          size="sm"
-          disabled={disabled}
-          onClick={() => onRemove(webhook.id, webhook.url)}
-          aria-label={`Remove webhook ${webhook.url}`}
-        >
-          Remove
-        </Button>
+            <Badge
+              variant={webhook.enabled ? "success" : "default"}
+              className="cursor-pointer group-hover:opacity-80 transition-opacity"
+            >
+              {toggling ? "..." : webhook.enabled ? "active" : "disabled"}
+            </Badge>
+          </button>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={disabled}
+            onClick={() => onRotate(webhook.id, webhook.url)}
+            aria-label={`Rotate secret for ${webhook.url}`}
+          >
+            Rotate secret
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            loading={pinging}
+            disabled={pinging || disabled}
+            onClick={handlePing}
+            aria-label={`Test webhook ${webhook.url}`}
+          >
+            {pinging ? "Testing…" : "Test"}
+          </Button>
+          <Button
+            variant="danger"
+            size="sm"
+            disabled={disabled}
+            onClick={() => onRemove(webhook.id, webhook.url)}
+            aria-label={`Remove webhook ${webhook.url}`}
+          >
+            Remove
+          </Button>
+        </div>
       </div>
       <div role="status" aria-live="polite">
         {pingResult && (

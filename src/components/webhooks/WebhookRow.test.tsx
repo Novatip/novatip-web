@@ -7,6 +7,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { webhookApi } from "@/lib/api";
 import { WebhookRow } from "./WebhookRow";
 
 const pingMock = vi.hoisted(() => vi.fn());
@@ -78,5 +79,33 @@ describe("WebhookRow test ping", () => {
     await clickTest();
 
     await waitFor(() => expect(screen.getByText("Network down")).toBeInTheDocument());
+  });
+});
+
+describe("WebhookRow layout", () => {
+  it("turns the arrow when the deliveries are expanded", async () => {
+    vi.mocked(webhookApi.deliveries).mockResolvedValue({ deliveries: [] } as never);
+    renderRow();
+
+    const toggle = screen.getByRole("button", { name: "Show deliveries" });
+    const arrow = toggle.querySelector("span");
+    expect(arrow?.className).toContain("inline-block");
+    expect(arrow?.className).not.toContain("rotate-90");
+
+    await userEvent.click(toggle);
+
+    const expanded = await screen.findByRole("button", { name: "Hide deliveries" });
+    const turned = expanded.querySelector("span");
+    expect(turned?.className).toContain("inline-block");
+    expect(turned?.className).toContain("rotate-90");
+  });
+
+  it("lets the controls wrap below the URL on narrow screens", () => {
+    renderRow();
+
+    const rotate = screen.getByRole("button", { name: `Rotate secret for ${URL_}` });
+    expect(rotate.parentElement?.className).toContain("flex-wrap");
+    expect(rotate.parentElement?.className).toContain("sm:contents");
+    expect(screen.getByText(URL_).className).toContain("break-all");
   });
 });
