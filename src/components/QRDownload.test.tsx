@@ -17,7 +17,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, waitFor, act, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QRDownload } from "./QRDownload";
 
@@ -175,5 +175,37 @@ describe("QRDownload – recovering from a failure", () => {
 
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
     expect(screen.getByRole("button", { name: "Copy tip URL" })).toHaveTextContent("Copied!");
+  });
+});
+
+describe("QRDownload – download timeout", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("stops the spinner and shows the error", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener("abort", () =>
+              reject(new DOMException("aborted", "AbortError")),
+            );
+          }),
+      ),
+    );
+    render(<QRDownload slug={SLUG} pngUrl={PNG_URL} />);
+    const button = screen.getByRole("button", { name: "Download QR code as PNG" });
+
+    fireEvent.click(button);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15_000);
+    });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(/fetch the QR code/);
+    expect(button).not.toBeDisabled();
   });
 });

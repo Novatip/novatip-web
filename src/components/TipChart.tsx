@@ -5,7 +5,7 @@
  *
  * SVG area chart for the daily tip time series.
  *
- * - Window selector: 7 / 14 / 30 days (default 30).
+ * - Window selector: 7 / 14 / 30 / 90 days (default 30).
  * - Fetches from analyticsApi.timeSeries on mount and window change.
  * - Handles empty series and zero-activity days without collapsing.
  * - Renders in both light and dark themes via CSS custom properties
@@ -16,8 +16,10 @@
 import { useEffect, useState, useRef, useCallback, useId } from "react";
 import { ApiError, getErrorMessage, analyticsApi } from "@/lib/api";
 import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { cn } from "@/lib/utils";
 import { parseRawAmount, formatRawUsdc } from "@/lib/rawAmount";
+import { formatUsdc } from "@novatip/sdk";
 import {
   getChartWindow,
   getChartMode,
@@ -28,7 +30,7 @@ import {
   type ChartWindow,
   type ChartMode,
 } from "@/lib/tipChartPrefs";
-import { formatNumber } from "@/lib/format";
+import { formatMonthDay, formatNumber } from "@/lib/format";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -38,27 +40,12 @@ interface DataPoint {
   amountRaw: string; // raw stroops string
 }
 
-type Window = 7 | 14 | 30;
+type Window = 7 | 14 | 30 | 90;
 type Mode = "count" | "amount";
 
 /** Format "YYYY-MM-DD" → short month + day, e.g. "Jun 3" */
 function fmtDate(iso: string): string {
-  const [, m, d] = iso.split("-");
-  const months = [
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec",
-  ];
-  return `${months[Number(m) - 1]} ${Number(d)}`;
+  return formatMonthDay(new Date(`${iso}T00:00:00Z`));
 }
 
 /**
@@ -225,6 +212,7 @@ const WINDOWS: { label: string; value: Window }[] = [
   { label: "7d", value: 7 },
   { label: "14d", value: 14 },
   { label: "30d", value: 30 },
+  { label: "90d", value: 90 },
 ];
 
 export function TipChart({ jwt }: TipChartProps) {
@@ -360,7 +348,7 @@ export function TipChart({ jwt }: TipChartProps) {
       {loading && <div className="h-36 rounded-xl bg-hairline/40 animate-pulse" />}
 
       {/* Error */}
-      {!loading && error && <p className="text-sm text-danger py-4">{error}</p>}
+      {!loading && error && <ErrorPanel message={error} onRetry={() => fetchSeries(window)} />}
 
       {/* Empty state */}
       {!loading && !error && series && activeDays === 0 && (
@@ -381,7 +369,7 @@ export function TipChart({ jwt }: TipChartProps) {
             </div>
             <div>
               <span className="text-fg-faint text-xs uppercase tracking-wider">Earned</span>
-              <p className="font-semibold text-fg">${totalAmount !== 0n ? (Number(totalAmount) / 10_000_000).toFixed(2) : "0.00"}</p>
+              <p className="font-semibold text-fg">${formatUsdc(totalAmount, 2)}</p>
             </div>
             <div>
               <span className="text-fg-faint text-xs uppercase tracking-wider">Active days</span>

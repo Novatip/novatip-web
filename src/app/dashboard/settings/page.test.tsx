@@ -14,6 +14,7 @@ import { render, screen, cleanup, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ImgHTMLAttributes } from "react";
 import SettingsPage from "./page";
+import { getTipUrl } from "@/lib/tipUrl";
 
 vi.mock("next/image", () => ({
   default: (props: ImgHTMLAttributes<HTMLImageElement>) => <img {...props} alt={props.alt ?? ""} />,
@@ -21,6 +22,13 @@ vi.mock("next/image", () => ({
 
 vi.mock("@/components/NotificationPreferences", () => ({
   NotificationPreferences: () => <div data-testid="notification-preferences" />,
+}));
+
+const mockClipboard = vi.hoisted(() => ({ copyText: vi.fn() }));
+
+vi.mock("@/lib/clipboard", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/clipboard")>()),
+  copyText: mockClipboard.copyText,
 }));
 
 const mockWallet = vi.hoisted(() => ({
@@ -383,5 +391,28 @@ describe("SettingsPage – slug validation", () => {
 
     // Should be truncated to 32 characters
     expect(slugInput.value.length).toBeLessThanOrEqual(32);
+  });
+});
+
+describe("SettingsPage – copy link", () => {
+  it("copies the full tip URL and confirms it", async () => {
+    mockClipboard.copyText.mockResolvedValue(true);
+    render(<SettingsPage />);
+
+    await userEvent.click(await screen.findByRole("button", { name: /copy tip link/i }));
+
+    expect(mockClipboard.copyText).toHaveBeenCalledWith(getTipUrl("currentslug"));
+    expect(await screen.findByText("Copied!")).toBeInTheDocument();
+  });
+
+  it("shows the manual fallback when the copy fails", async () => {
+    mockClipboard.copyText.mockResolvedValue(false);
+    render(<SettingsPage />);
+
+    await userEvent.click(await screen.findByRole("button", { name: /copy tip link/i }));
+
+    expect(await screen.findByLabelText(/tip link to copy manually/i)).toHaveValue(
+      getTipUrl("currentslug"),
+    );
   });
 });

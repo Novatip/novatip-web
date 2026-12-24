@@ -345,3 +345,31 @@ describe("SplitsManager – split equally", () => {
     expect(screen.getByText(/10,000 \/ 10,000 bps/)).toBeInTheDocument();
   });
 });
+
+// ── Stale save status ─────────────────────────────────────────────────────────
+
+describe("SplitsManager – success message after row changes", () => {
+  async function save() {
+    await userEvent.click(screen.getByRole("button", { name: /save collaborator splits/i }));
+    expect(await screen.findByText(/splits saved successfully/i)).toBeInTheDocument();
+  }
+
+  it("clears it when a row is added", async () => {
+    setup();
+    await save();
+
+    await userEvent.click(screen.getByRole("button", { name: /add collaborator/i }));
+    expect(screen.queryByText(/splits saved successfully/i)).not.toBeInTheDocument();
+  });
+
+  it("clears it when a row is removed", async () => {
+    setup([
+      { to: VALID_ADDR_1, bps: 7_000 },
+      { to: VALID_ADDR_2, bps: 3_000 },
+    ]);
+    await save();
+
+    await userEvent.click(screen.getByRole("button", { name: /remove recipient 2/i }));
+    expect(screen.queryByText(/splits saved successfully/i)).not.toBeInTheDocument();
+  });
+});

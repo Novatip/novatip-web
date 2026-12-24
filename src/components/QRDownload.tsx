@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/Button";
 import { CopyFallback } from "@/components/CopyFallback";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { getTipUrl } from "@/lib/tipUrl";
+import { canNativeShare, isUserCancellation } from "@/lib/share";
 import { cn } from "@/lib/utils";
 
 const QR_DOWNLOAD_TIMEOUT_MS = 15000;
@@ -32,6 +33,14 @@ export function QRDownload({ slug, pngUrl, className }: QRDownloadProps) {
   const abortControllerRef = useRef<AbortController | null>(null);
 
   const tipUrl = getTipUrl(slug);
+  const shareData: ShareData = { title: `Tip @${slug} on Novatip`, url: tipUrl };
+
+  // Detected after mount, not during render: the server has no navigator, and
+  // guessing there would render a different button than the client hydrates.
+  const [canShare, setCanShare] = useState(false);
+  useEffect(() => {
+    setCanShare(canNativeShare({ title: `Tip @${slug} on Novatip`, url: tipUrl }));
+  }, [slug, tipUrl]);
 
   // ── Cleanup on unmount ─────────────────────────────────────────────────────
   useEffect(() => {
@@ -50,6 +59,18 @@ export function QRDownload({ slug, pngUrl, className }: QRDownloadProps) {
     await copy(tipUrl);
   }
 
+  // ── Share ──────────────────────────────────────────────────────────────────
+  // Backing out of the sheet is a decision, not a problem. Any other failure
+  // means nothing was shared, so the link is copied instead.
+  async function handleShare() {
+    try {
+      await navigator.share(shareData);
+    } catch (error) {
+      if (isUserCancellation(error)) return;
+      await handleCopy();
+    }
+  }
+
   // ── Download PNG ───────────────────────────────────────────────────────────
   async function handleDownload() {
     if (abortControllerRef.current) {
@@ -62,7 +83,12 @@ export function QRDownload({ slug, pngUrl, className }: QRDownloadProps) {
     setDownloading(true);
     setDownloadError(null);
 
-    const timeoutId = setTimeout(() => abortController.abort(), QR_DOWNLOAD_TIMEOUT_MS);
+    // Both a timeout and an unmount abort the request; only a timeout is reported.
+    let timedOut = false;
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      abortController.abort();
+    }, QR_DOWNLOAD_TIMEOUT_MS);
 
     try {
       const res = await fetch(pngUrl, { signal: abortController.signal });
@@ -85,12 +111,12 @@ export function QRDownload({ slug, pngUrl, className }: QRDownloadProps) {
       }, 100);
     } catch (e: unknown) {
       clearTimeout(timeoutId);
-      if (abortController.signal.aborted) {
+      if (abortController.signal.aborted && !timedOut) {
         return;
       }
       setDownloadError("Couldn\u2019t fetch the QR code. Please try again.");
     } finally {
-      if (!abortController.signal.aborted) {
+      if (!abortController.signal.aborted || timedOut) {
         setDownloading(false);
       }
       abortControllerRef.current = null;
@@ -114,7 +140,9 @@ export function QRDownload({ slug, pngUrl, className }: QRDownloadProps) {
 
       {/* Tip URL display */}
       <div className="flex items-center gap-2 rounded-xl bg-surface-strong border border-hairline px-4 py-2.5 w-full max-w-xs">
-        <span className="flex-1 text-xs text-fg-subtle font-mono truncate">{tipUrl}</span>
+        <span className="flex-1 text-xs text-fg-subtle font-mono truncate print:whitespace-normal print:break-all print:overflow-visible">
+          {tipUrl}
+        </span>
         <button
           type="button"
           onClick={handleCopy}
@@ -141,10 +169,30 @@ export function QRDownload({ slug, pngUrl, className }: QRDownloadProps) {
           className="w-full"
           loading={downloading}
           onClick={handleDownload}
-          aria-label="Download QR code as PNG"
+          aria-label="Download PNG of QR code"
         >
           Download PNG
         </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="no-print mt-2 w-full"
+          onClick={() => window.print()}
+          aria-label="Print QR code"
+        >
+          Print
+        </Button>
+        {canShare && (
+          <Button
+            variant="secondary"
+            size="sm"
+            className="no-print mt-2 w-full"
+            onClick={handleShare}
+            aria-label="Share tip page"
+          >
+            Share
+          </Button>
+        )}
       </div>
 
       {downloadError && (

@@ -17,6 +17,12 @@ interface WebhookRowProps {
   disabled: boolean;
 }
 
+const MAX_RESPONSE_LENGTH = 200;
+
+function truncate(text: string): string {
+  return text.length > MAX_RESPONSE_LENGTH ? `${text.slice(0, MAX_RESPONSE_LENGTH)}…` : text;
+}
+
 export function WebhookRow({
   webhook,
   jwt,
@@ -159,11 +165,13 @@ export function WebhookRow({
           Remove
         </Button>
       </div>
-      {pingResult && (
-        <p className={`text-xs ${pingResult.success ? "text-success" : "text-danger"}`}>
-          {pingResult.message}
-        </p>
-      )}
+      <div role="status" aria-live="polite">
+        {pingResult && (
+          <p className={`text-xs ${pingResult.success ? "text-success" : "text-danger"}`}>
+            {pingResult.message}
+          </p>
+        )}
+      </div>
 
       {expanded && (
         <div className="ml-8 mt-2 rounded-lg bg-surface-strong border border-hairline p-3">
@@ -187,7 +195,7 @@ export function WebhookRow({
               ) : (
                 <ul className="space-y-2">
                   {deliveries.map((d) => (
-                    <li key={d.id} className="flex items-center gap-3 text-xs">
+                    <li key={d.id} className="flex flex-wrap items-center gap-3 text-xs">
                       <Badge variant={d.success ? "success" : "error"} className="shrink-0">
                         {d.statusCode ?? "No response"}
                       </Badge>
@@ -195,6 +203,12 @@ export function WebhookRow({
                       <TimeAgo iso={d.attemptedAt} className="text-fg-faint">
                         {timeAgo(d.attemptedAt)}
                       </TimeAgo>
+                      {/* Rendered as a text node, so it is never parsed as HTML. */}
+                      {d.success === false && d.response && (
+                        <p className="w-full break-all font-mono text-fg-subtle">
+                          {truncate(d.response)}
+                        </p>
+                      )}
                     </li>
                   ))}
                 </ul>

@@ -51,3 +51,21 @@ export function getContractExplorerUrl(contractId: string): string | null {
       return null;
   }
 }
+
+/**
+ * Build a stellar.expert URL for a transaction on the configured network.
+ *
+ * @param txHash - Transaction hash to link to
+ * @returns Full URL to the transaction page on stellar.expert, or null when the
+ *          configured network is not served by the explorer (e.g. local)
+ */
+export function getTxExplorerUrl(txHash: string): string | null {
+  switch (config.stellar.network) {
+    case "mainnet":
+      return `https://stellar.expert/explorer/public/tx/${txHash}`;
+    case "testnet":
+      return `https://stellar.expert/explorer/testnet/tx/${txHash}`;
+    default:
+      return null;
+  }
+}

@@ -77,7 +77,9 @@ beforeEach(() => {
     },
   });
   removeMock.mockResolvedValue({ ok: true });
-  rotateSecretMock.mockResolvedValue({ secret: "whsec_newrotatedsecret" });
+  rotateSecretMock.mockResolvedValue({
+    webhook: { id: "hook-1", secret: "whsec_newrotatedsecret" },
+  });
   updateMock.mockResolvedValue({
     webhook: { id: "hook-1", url: "https://example.com/webhook1", enabled: false },
   });

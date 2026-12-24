@@ -74,6 +74,8 @@ export function ProfileForm({ jwt, creator, onUpdate, disabled = false }: Profil
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [profileSaved, setProfileSaved] = useState(false);
+  // Set after saving a changed address, so the creator knows to confirm it.
+  const [confirmEmail, setConfirmEmail] = useState<string | null>(null);
 
   // Fill the form once the profile arrives, keyed on creator.id so a later save
   // which replaces the creator prop doesn't overwrite unsaved edits.
@@ -141,9 +143,13 @@ export function ProfileForm({ jwt, creator, onUpdate, disabled = false }: Profil
     setTouched({ displayName: true, bio: true, avatarUrl: true, email: true });
     if (profileSaving || profileHasErrors || disabled) return;
 
+    const nextEmail = email.trim();
+    const emailChanged = !!nextEmail && nextEmail !== (creator.email ?? "");
+
     setProfileSaving(true);
     setProfileError(null);
     setProfileSaved(false);
+    setConfirmEmail(null);
 
     try {
       // Send null for cleared fields so they are explicitly removed on the backend.
@@ -153,7 +159,9 @@ export function ProfileForm({ jwt, creator, onUpdate, disabled = false }: Profil
         displayName: displayName.trim() || null,
         bio: bio.trim() || null,
         avatarUrl: avatarUrl.trim() || null,
-        email: email.trim() || null,
+        // Leave the key out when untouched: the public creator endpoint omits
+        // the saved address, so sending null would delete it.
+        ...(email !== (creator.email ?? "") ? { email: email.trim() || null } : {}),
       });
       onUpdate(r.creator);
       setDisplayName(r.creator.displayName ?? "");
@@ -162,6 +170,7 @@ export function ProfileForm({ jwt, creator, onUpdate, disabled = false }: Profil
       setAvatarPreviewUrl(r.creator.avatarUrl ?? "");
       setEmail(r.creator.email ?? "");
       setProfileSaved(true);
+      setConfirmEmail(emailChanged ? nextEmail : null);
       setTouched({ displayName: false, bio: false, avatarUrl: false, email: false });
     } catch (e: unknown) {
       setProfileError(e instanceof Error ? e.message : "Failed to save profile.");
@@ -254,6 +263,7 @@ export function ProfileForm({ jwt, creator, onUpdate, disabled = false }: Profil
               }}
               onBlur={() => touchProfileField("bio")}
               disabled={profileSaving || disabled}
+              aria-invalid={profileErrors.bio ? true : undefined}
               className={[
                 "w-full rounded-xl bg-surface-strong border px-4 py-2.5",
                 "text-fg placeholder:text-fg-dim text-sm resize-none",
@@ -261,17 +271,24 @@ export function ProfileForm({ jwt, creator, onUpdate, disabled = false }: Profil
                 "transition-all duration-200 disabled:opacity-50",
                 profileErrors.bio ? "border-danger/50 focus:ring-danger/30" : "border-hairline",
               ].join(" ")}
-              aria-describedby={profileErrors.bio ? "bio-error" : "bio-hint"}
+              aria-describedby={profileErrors.bio ? "bio-error bio-hint" : "bio-hint"}
             />
-            {profileErrors.bio ? (
-              <p id="bio-error" className="text-xs text-danger">
-                {profileErrors.bio}
-              </p>
-            ) : (
-              <p id="bio-hint" className="text-xs text-fg-faint text-right">
+            <div className="flex items-start justify-between gap-2">
+              {profileErrors.bio && (
+                <p id="bio-error" className="text-xs text-danger">
+                  {profileErrors.bio}
+                </p>
+              )}
+              <p
+                id="bio-hint"
+                className={[
+                  "text-xs shrink-0 ml-auto",
+                  bio.length > BIO_MAX ? "text-danger" : "text-fg-faint",
+                ].join(" ")}
+              >
                 {bio.length} / {BIO_MAX}
               </p>
-            )}
+            </div>
           </div>
 
           {/* Notification email */}
@@ -287,7 +304,7 @@ export function ProfileForm({ jwt, creator, onUpdate, disabled = false }: Profil
               }}
               onBlur={() => touchProfileField("email")}
               error={profileErrors.email}
-              hint="Get an email on every tip. Leave blank to turn notifications off."
+              hint="Get an email on every tip. A new address must be confirmed. Leave blank to turn notifications off."
               disabled={profileSaving || disabled}
               autoComplete="off"
             />
@@ -295,17 +312,22 @@ export function ProfileForm({ jwt, creator, onUpdate, disabled = false }: Profil
 
           {/* Save error */}
           {profileError && (
-            <div className="rounded-xl bg-danger/10 border border-danger/20 px-4 py-3">
+            <div role="alert" className="rounded-xl bg-danger/10 border border-danger/20 px-4 py-3">
               <p className="text-sm text-danger">{profileError}</p>
             </div>
           )}
 
           {/* Success */}
           {profileSaved && (
-            <div className="rounded-xl bg-success/10 border border-success/20 px-4 py-3">
+            <div role="status" className="rounded-xl bg-success/10 border border-success/20 px-4 py-3">
               <p className="text-sm text-success">
                 Profile saved — your tip page reflects the changes.
               </p>
+              {confirmEmail && (
+                <p className="text-sm text-success mt-1">
+                  Check your inbox at {confirmEmail} to confirm this address.
+                </p>
+              )}
             </div>
           )}
 
@@ -316,7 +338,6 @@ export function ProfileForm({ jwt, creator, onUpdate, disabled = false }: Profil
               size="md"
               loading={profileSaving}
               disabled={profileSaving || profileHasErrors || !profileDirty || disabled}
-              aria-label="Save profile changes"
             >
               {profileSaving ? "Saving…" : "Save changes"}
             </Button>

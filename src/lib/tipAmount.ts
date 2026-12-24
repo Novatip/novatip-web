@@ -19,10 +19,21 @@ export const LARGE_TIP_CONFIRM_USDC = 100;
  */
 export function isValidPlainDecimal(amount: unknown): boolean {
   if (typeof amount !== "string") return false;
+  const trimmed = amount.trim();
+  
+  // Normalize .5 to 0.5 and 5. to 5
+  let normalized = trimmed;
+  if (normalized.startsWith('.')) {
+    normalized = '0' + normalized;
+  }
+  if (normalized.endsWith('.') && !normalized.endsWith('..')) {
+    normalized = normalized.slice(0, -1);
+  }
+  
   // Regex matches 1+ digits optionally followed by a dot and 1+ digits, or just digits.
   // Strictly disallows negative signs, '0x', 'e' exponents, or whitespace.
   const plainDecimalRegex = /^\d+(\.\d+)?$/;
-  return plainDecimalRegex.test(amount.trim());
+  return plainDecimalRegex.test(normalized);
 }
 
 export function isWithinTipCeiling(

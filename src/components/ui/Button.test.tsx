@@ -111,14 +111,14 @@ describe("Button – disabled while loading", () => {
 
 describe("Button – className override", () => {
   it("lets a caller-supplied className override a conflicting base style", () => {
-    // primary's variant background (bg-brand-500) is a base/variant class;
+    // primary's variant background (bg-brand-700) is a base/variant class;
     // a caller passing a conflicting utility must win via twMerge, not just
     // get appended alongside the one it's meant to replace.
     render(<Button className="bg-red-500">Save</Button>);
     const button = screen.getByRole("button", { name: "Save" });
 
     expect(button).toHaveClass("bg-red-500");
-    expect(button).not.toHaveClass("bg-brand-500");
+    expect(button).not.toHaveClass("bg-brand-700");
   });
 
   it("keeps non-conflicting base classes alongside the override", () => {
@@ -136,7 +136,7 @@ describe("Button – className override", () => {
 describe("Button – variants", () => {
   it("applies the primary variant's classes by default", () => {
     render(<Button>Save</Button>);
-    expect(screen.getByRole("button", { name: "Save" })).toHaveClass("bg-brand-500", "text-white");
+    expect(screen.getByRole("button", { name: "Save" })).toHaveClass("bg-brand-700", "text-white");
   });
 
   it("applies the secondary variant's classes", () => {
