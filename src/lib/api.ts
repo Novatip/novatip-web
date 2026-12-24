@@ -160,7 +160,11 @@ async function fetchOnce(
     // A failure that is about to be retried is not yet news about the
     // backend's health; only the final outcome is reported.
     if (!willRetry) emitConnectionFailure();
-    throw err;
+    throw new ApiError(
+      0,
+      "NETWORK",
+      "Could not reach the server. Check your internet connection and try again.",
+    );
   }
 }
 
@@ -208,9 +212,9 @@ async function request<T>(path: string, init: RequestOptions = {}, jwt?: string)
   try {
     res = await fetchOnce(path, init, headers, canRetry);
   } catch (err: unknown) {
-    // An ApiError here is a timeout or an abort: neither is retried. Anything
-    // else is a network failure, which is what a sleeping backend looks like.
-    if (!canRetry || err instanceof ApiError) throw err;
+    // An ApiError here is a timeout or an abort: neither is retried. A NETWORK
+    // error is a failed fetch, which is what a sleeping backend looks like.
+    if (!canRetry || (err instanceof ApiError && err.code !== "NETWORK")) throw err;
     await waitBeforeRetry(init.signal);
     retried = true;
     res = await fetchOnce(path, init, headers, false);
@@ -225,7 +229,11 @@ async function request<T>(path: string, init: RequestOptions = {}, jwt?: string)
   emitConnectionSuccess();
 
   if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    const parsedBody: unknown = await res.json().catch(() => ({}));
+    const body =
+      typeof parsedBody === "object" && parsedBody !== null && !Array.isArray(parsedBody)
+        ? (parsedBody as Record<string, unknown>)
+        : {};
     const err = body["error"] as Record<string, unknown> | undefined;
 
     // A 401 from any endpoint means the session is no longer valid, whether
@@ -343,6 +351,13 @@ export const creatorApi = {
       jwt,
     ),
 
+  setMessageHidden: (jwt: string, tipId: string, hidden: boolean) =>
+    request<unknown>(
+      `/creators/tips/${encodeURIComponent(tipId)}/message`,
+      { method: "PATCH", body: JSON.stringify({ hidden }) },
+      jwt,
+    ),
+
   updateSplits: (
     jwt: string,
     splits: Split[],
@@ -377,7 +392,7 @@ export const creatorApi = {
 // ── Resolver ──────────────────────────────────────────────────────────────────
 
 export interface PublicTip {
-  id: string;
+  txHash: string;
   fromAddress: string;
   amount: string;
   message: string;
@@ -389,13 +404,17 @@ export interface ResolvedPage {
   tipUrl: string;
   qrSvgUrl: string;
   qrPngUrl: string;
-  /** Not returned by every backend version; treat a missing list as empty. */
-  recentTips?: PublicTip[];
 }
 
 export const resolverApi = {
   resolve: (slug: string, options?: RequestOptions) =>
     request<ResolvedPage>(`/resolve/${encodeURIComponent(slug)}`, options),
+};
+
+export const publicApi = {
+  /** The public supporters feed: GET /public/:slug/recent. */
+  recentTips: (slug: string, options?: RequestOptions) =>
+    request<{ tips: PublicTip[] }>(`/public/${encodeURIComponent(slug)}/recent`, options),
 };
 
 // ── Analytics ─────────────────────────────────────────────────────────────────
@@ -441,7 +460,7 @@ export const analyticsApi = {
       jwt,
     ),
 
-  recent: (jwt: string, limit = 20, options?: RequestOptions, offset = 0) =>
+  recent: (jwt: string, limit = 20, options?: RequestOptions, cursor?: string | null) =>
     request<{
       tips: Array<{
         id: string;
@@ -449,10 +468,16 @@ export const analyticsApi = {
         amount: string;
         message: string;
         ledgerAt: string;
+        messageHidden?: boolean;
+        txHash?: string;
       }>;
+      /** Pass back as `cursor` for the next older page; `null` on the last page. */
+      nextCursor: string | null;
     }>(
       // Clamped here so no caller can send a limit the backend rejects.
-      `/analytics/recent?limit=${Math.min(Math.max(limit, 1), RECENT_TIPS_MAX_LIMIT)}&offset=${Math.max(offset, 0)}`,
+      `/analytics/recent?limit=${Math.min(Math.max(limit, 1), RECENT_TIPS_MAX_LIMIT)}${
+        cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""
+      }`,
       options,
       jwt,
     ),
@@ -460,8 +485,10 @@ export const analyticsApi = {
   collaborators: (jwt: string, options?: RequestOptions) =>
     request<{
       collaborators: Array<{
-        address: string;
-        totalAmountRaw: string;
+        to: string;
+        bps: number;
+        sharePercent: number;
+        totalEarnedRaw: string;
       }>;
     }>("/analytics/collaborators", options, jwt),
 };
@@ -495,9 +522,11 @@ export const notificationsApi = {
 
 export interface WebhookDelivery {
   id: string;
-  status: number;
-  attempt: number;
-  createdAt: string;
+  /** `null` when the request never got an answer. */
+  statusCode: number | null;
+  success: boolean;
+  response: string | null;
+  attemptedAt: string;
 }
 
 export const webhookApi = {
@@ -533,7 +562,7 @@ export const webhookApi = {
     ),
 
   rotateSecret: (jwt: string, id: string, options?: RequestOptions) =>
-    request<{ secret: string }>(
+    request<{ webhook: { id: string; secret: string } }>(
       `/webhooks/${encodeURIComponent(id)}/secret`,
       { ...options, method: "POST" },
       jwt,

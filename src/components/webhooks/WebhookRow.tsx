@@ -17,6 +17,12 @@ interface WebhookRowProps {
   disabled: boolean;
 }
 
+const MAX_RESPONSE_LENGTH = 200;
+
+function truncate(text: string): string {
+  return text.length > MAX_RESPONSE_LENGTH ? `${text.slice(0, MAX_RESPONSE_LENGTH)}…` : text;
+}
+
 export function WebhookRow({
   webhook,
   jwt,
@@ -103,7 +109,7 @@ export function WebhookRow({
 
   return (
     <li className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
         <button
           type="button"
           onClick={toggleDeliveries}
@@ -111,59 +117,63 @@ export function WebhookRow({
           aria-label={expanded ? "Hide deliveries" : "Show deliveries"}
           aria-expanded={expanded}
         >
-          <span className={`transition-transform ${expanded ? "rotate-90" : ""}`}>▶</span>
+          <span className={`inline-block transition-transform ${expanded ? "rotate-90" : ""}`}>▶</span>
         </button>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-mono text-fg truncate">{webhook.url}</p>
+          <p className="text-sm font-mono text-fg break-all sm:truncate">{webhook.url}</p>
         </div>
-        <button
-          type="button"
-          onClick={handleToggle}
-          disabled={toggling || disabled}
-          className="shrink-0 group"
-          aria-label={webhook.enabled ? "Disable webhook" : "Enable webhook"}
-        >
-          <Badge
-            variant={webhook.enabled ? "success" : "default"}
-            className="cursor-pointer group-hover:opacity-80 transition-opacity"
+        <div className="flex basis-full flex-wrap items-center gap-2 pl-8 sm:contents">
+          <button
+            type="button"
+            onClick={handleToggle}
+            disabled={toggling || disabled}
+            className="shrink-0 group"
+            aria-label={webhook.enabled ? "Disable webhook" : "Enable webhook"}
           >
-            {toggling ? "..." : webhook.enabled ? "active" : "disabled"}
-          </Badge>
-        </button>
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={disabled}
-          onClick={() => onRotate(webhook.id, webhook.url)}
-          aria-label={`Rotate secret for ${webhook.url}`}
-        >
-          Rotate secret
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
-          loading={pinging}
-          disabled={pinging || disabled}
-          onClick={handlePing}
-          aria-label={`Test webhook ${webhook.url}`}
-        >
-          {pinging ? "Testing…" : "Test"}
-        </Button>
-        <Button
-          variant="danger"
-          size="sm"
-          disabled={disabled}
-          onClick={() => onRemove(webhook.id, webhook.url)}
-          aria-label={`Remove webhook ${webhook.url}`}
-        >
-          Remove
-        </Button>
+            <Badge
+              variant={webhook.enabled ? "success" : "default"}
+              className="cursor-pointer group-hover:opacity-80 transition-opacity"
+            >
+              {toggling ? "..." : webhook.enabled ? "active" : "disabled"}
+            </Badge>
+          </button>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={disabled}
+            onClick={() => onRotate(webhook.id, webhook.url)}
+            aria-label={`Rotate secret for ${webhook.url}`}
+          >
+            Rotate secret
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            loading={pinging}
+            disabled={pinging || disabled}
+            onClick={handlePing}
+            aria-label={`Test webhook ${webhook.url}`}
+          >
+            {pinging ? "Testing…" : "Test"}
+          </Button>
+          <Button
+            variant="danger"
+            size="sm"
+            disabled={disabled}
+            onClick={() => onRemove(webhook.id, webhook.url)}
+            aria-label={`Remove webhook ${webhook.url}`}
+          >
+            Remove
+          </Button>
+        </div>
       </div>
-      {pingResult && (
-        <p className={`text-xs ${pingResult.success ? "text-success" : "text-danger"}`}>
-          {pingResult.message}
-        </p>
-      )}
+      <div role="status" aria-live="polite">
+        {pingResult && (
+          <p className={`text-xs ${pingResult.success ? "text-success" : "text-danger"}`}>
+            {pingResult.message}
+          </p>
+        )}
+      </div>
 
       {expanded && (
         <div className="ml-8 mt-2 rounded-lg bg-surface-strong border border-hairline p-3">
@@ -187,21 +197,19 @@ export function WebhookRow({
               ) : (
                 <ul className="space-y-2">
                   {deliveries.map((d) => (
-                    <li key={d.id} className="flex items-center gap-3 text-xs">
-                      <Badge
-                        variant={d.status >= 200 && d.status < 300 ? "success" : "error"}
-                        className="shrink-0"
-                      >
-                        {d.status}
+                    <li key={d.id} className="flex flex-wrap items-center gap-3 text-xs">
+                      <Badge variant={d.success ? "success" : "error"} className="shrink-0">
+                        {d.statusCode ?? "No response"}
                       </Badge>
-                      <span className="text-fg-subtle">
-                        {d.status >= 200 && d.status < 300 ? "✓" : "✗"}
-                      </span>
-                      <TimeAgo iso={d.createdAt} className="text-fg-faint">
-                        {timeAgo(d.createdAt)}
+                      <span className="text-fg-subtle">{d.success ? "✓" : "✗"}</span>
+                      <TimeAgo iso={d.attemptedAt} className="text-fg-faint">
+                        {timeAgo(d.attemptedAt)}
                       </TimeAgo>
-                      {d.attempt > 1 && (
-                        <span className="text-fg-faint text-xs">(attempt {d.attempt})</span>
+                      {/* Rendered as a text node, so it is never parsed as HTML. */}
+                      {d.success === false && d.response && (
+                        <p className="w-full break-all font-mono text-fg-subtle">
+                          {truncate(d.response)}
+                        </p>
                       )}
                     </li>
                   ))}

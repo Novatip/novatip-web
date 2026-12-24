@@ -92,13 +92,23 @@ function displayAmountToStroops(display: string): bigint {
   return BigInt(integer) * STROOPS_PER_USDC + BigInt(paddedFraction);
 }
 
+/** Allowed difference between the browser clock and the ledger close time. */
+const CLOCK_SKEW_MS = 60_000;
+
 /**
  * Return true when an indexed tip is the on-chain counterpart of a pending
- * optimistic entry — same sender AND the raw amount corresponds to the dollar
- * value the user submitted (>= to survive rounding and split scenarios).
+ * optimistic entry — same sender, a ledger time that is not older than the
+ * pending entry (within a small clock difference), AND the raw amount
+ * corresponds to the dollar value the user submitted (>= to survive rounding
+ * and split scenarios).
  */
 export function isMatch(indexed: IndexedTip, pending: PendingTip): boolean {
   if (indexed.fromAddress !== pending.fromAddress) return false;
+  // A pending entry is created FAST_WINDOW_MS before it expires. An earlier tip
+  // from the same sender cannot be its counterpart, however large it was.
+  const createdAt = pending.expiresAt - FAST_WINDOW_MS;
+  const ledgerTime = Date.parse(indexed.ledgerAt);
+  if (!Number.isNaN(ledgerTime) && ledgerTime < createdAt - CLOCK_SKEW_MS) return false;
   try {
     return BigInt(indexed.amount) >= displayAmountToStroops(pending.displayAmount);
   } catch {
@@ -170,9 +180,6 @@ export const FAST_INTERVAL = 3_000;
 /** How long to keep polling at FAST_INTERVAL after a tip, matching typical ledger-indexing latency. */
 export const FAST_WINDOW_MS = 30_000;
 
-/** How long an unconfirmed row stays visible before automatic garbage collection. */
-export const UNCONFIRMED_RETENTION_MS = 5 * 60_000;
-
 // ── Component ─────────────────────────────────────────────────────────────────
 
 interface RecentTipsProps {
@@ -190,9 +197,11 @@ export function RecentTips({ jwt, limit = 20 }: RecentTipsProps) {
   } = useAbortableRequest<IndexedTip[]>([]);
   const [pendingTips, setPendingTips] = useState<PendingTip[]>([]);
   const [intervalMs, setIntervalMs] = useState(NORMAL_INTERVAL);
+  const [hasLoaded, setHasLoaded] = useState(false);
 
   const fastUntilRef = useRef<number | null>(null);
   const previousIndexedIdsRef = useRef<Set<string> | null>(null);
+  const announcedTotalRef = useRef(0);
   const [announcement, setAnnouncement] = useState("");
 
   const fetchTips = useCallback(() => {
@@ -200,12 +209,18 @@ export function RecentTips({ jwt, limit = 20 }: RecentTipsProps) {
       analyticsApi.recent(jwt, limit, { signal }).then((r) => {
         const fresh: IndexedTip[] = r.tips.map((t) => ({ kind: "indexed" as const, ...t }));
 
+        setHasLoaded(true);
         setPendingTips((prev) => partitionPendingTips(fresh, prev));
 
         if (previousIndexedIdsRef.current !== null) {
           const newCount = fresh.filter((t) => !previousIndexedIdsRef.current!.has(t.id)).length;
           if (newCount > 0) {
-            setAnnouncement(`${newCount} new tip${newCount !== 1 ? "s" : ""} received`);
+            // The running total makes each announcement differ from the last,
+            // so the live region changes and is read out every time.
+            announcedTotalRef.current += newCount;
+            setAnnouncement(
+              `${newCount} new tip${newCount !== 1 ? "s" : ""} received (${announcedTotalRef.current} this session)`,
+            );
           }
         }
         previousIndexedIdsRef.current = new Set(fresh.map((t) => t.id));
@@ -218,12 +233,6 @@ export function RecentTips({ jwt, limit = 20 }: RecentTipsProps) {
   const poll = useCallback(() => {
     const now = Date.now();
     fetchTips();
-
-    // Keep expired entries long enough to render as "unconfirmed", then prune
-    // stale rows past UNCONFIRMED_RETENTION_MS.
-    setPendingTips((prev) =>
-      prev.filter((p) => now - p.expiresAt <= UNCONFIRMED_RETENTION_MS),
-    );
 
     if (fastUntilRef.current !== null && now > fastUntilRef.current) {
       fastUntilRef.current = null;
@@ -255,6 +264,8 @@ export function RecentTips({ jwt, limit = 20 }: RecentTipsProps) {
   }, [fetchTips]);
 
   const feed: FeedEntry[] = mergeWithPending(indexedTips, pendingTips);
+  // Later polls keep the current rows; only the first load shows the skeleton.
+  const showSkeleton = loading && !hasLoaded;
 
   return (
     <Card>
@@ -275,7 +286,7 @@ export function RecentTips({ jwt, limit = 20 }: RecentTipsProps) {
         {announcement}
       </div>
 
-      {loading && (
+      {showSkeleton && (
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
             <div key={i} className="flex items-start gap-3 animate-pulse">
@@ -296,13 +307,13 @@ export function RecentTips({ jwt, limit = 20 }: RecentTipsProps) {
         </p>
       )}
 
-      {!loading && feed.length === 0 && (
+      {!loading && !error && feed.length === 0 && (
         <p className="text-sm text-fg-faint py-4 text-center">
           No tips yet — share your link to get started!
         </p>
       )}
 
-      {!loading && feed.length > 0 && (
+      {!showSkeleton && feed.length > 0 && (
         <ul className="space-y-3" aria-label="Recent tips feed">
           {feed.map((entry) =>
             entry.kind === "pending" ? (

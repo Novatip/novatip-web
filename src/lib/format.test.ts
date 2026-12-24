@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { formatShortDate, formatMediumDateTime, formatNumber } from "./format";
+import { formatShortDate, formatMediumDateTime, formatMonthDay, formatNumber } from "./format";
 
 describe("formatShortDate", () => {
   it("formats a date in the specified locale", () => {
@@ -81,5 +81,14 @@ describe("formatNumber", () => {
 
   it("formats large numbers correctly", () => {
     expect(formatNumber(1234567, "en-US")).toBe("1,234,567");
+  });
+});
+
+describe("formatMonthDay", () => {
+  const date = new Date("2026-03-08T00:00:00Z");
+
+  it("follows the given locale and keeps the UTC day", () => {
+    expect(formatMonthDay(date, "en-US")).toBe("Mar 8");
+    expect(formatMonthDay(date, "de-DE")).toMatch(/^8\./);
   });
 });

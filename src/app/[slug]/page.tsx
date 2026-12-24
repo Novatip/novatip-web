@@ -9,7 +9,7 @@
 import { cache } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ApiError, resolverApi, type ResolvedPage } from "@/lib/api";
+import { ApiError, publicApi, resolverApi, type PublicTip, type ResolvedPage } from "@/lib/api";
 import { normalizeSlug } from "@/lib/slug";
 import { getQrPngUrl, getTipUrl } from "@/lib/tipUrl";
 import { isWithinTipCeiling } from "@/lib/tipAmount";
@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/Badge";
 import { QRDownload } from "@/components/QRDownload";
 import { SplitBreakdown } from "@/components/SplitBreakdown";
 import { PublicSupportersFeed } from "@/components/PublicSupportersFeed";
+import { FeedRefresher } from "@/components/FeedRefresher";
 import { Avatar } from "@/components/Avatar";
 
 interface Props {
@@ -46,7 +47,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const slug = normalizeSlug((await params).slug);
 
   try {
-    const { creator, tipUrl } = await resolveCreator(slug);
+    const { creator } = await resolveCreator(slug);
     const title = `Tip ${creator.displayName ?? `@${slug}`} on Novatip`;
     const description = creator.bio ?? `Send USDC tips to @${slug} in seconds on Stellar.`;
 
@@ -55,8 +56,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       description,
       // /alice and /@alice both resolve to this page; naming the bare form as
       // canonical stops search engines indexing them as two separate pages.
-      // Built from the normalised slug, so both URL shapes agree. Left out of
-      // openGraph.url on purpose, which stays the backend's tipUrl.
+      // Built from the normalised slug, so both URL shapes agree. The same URL
+      // feeds openGraph.url so the two can never point at different origins.
       alternates: { canonical: getTipUrl(slug) },
       // No `images` here on purpose. opengraph-image.tsx in this directory is a
       // Next file convention: it generates the preview image for this route and
@@ -66,7 +67,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       openGraph: {
         title,
         description,
-        url: tipUrl,
+        url: getTipUrl(slug),
         siteName: "Novatip",
         type: "profile",
       },
@@ -110,7 +111,15 @@ export default async function TipPage({ params, searchParams }: Props) {
     throw error;
   }
 
-  const { creator, recentTips = [] } = data;
+  // A failed feed request must not break the page: fall back to the empty card.
+  let recentTips: PublicTip[] = [];
+  try {
+    recentTips = (await publicApi.recentTips(slug)).tips ?? [];
+  } catch {
+    recentTips = [];
+  }
+
+  const { creator } = data;
   const displayName = creator.displayName ?? `@${slug}`;
 
   return (
@@ -168,6 +177,7 @@ export default async function TipPage({ params, searchParams }: Props) {
 
           {/* Social proof — recent tips */}
           <div className="mt-6">
+            <FeedRefresher slug={slug} />
             <PublicSupportersFeed tips={recentTips} />
           </div>
         </div>

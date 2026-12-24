@@ -30,6 +30,21 @@ describe("parseRawAmount", () => {
     expect(parseRawAmount("not a number")).toBe(null);
   });
 
+  it("returns null for blank strings", () => {
+    expect(parseRawAmount(" ")).toBe(null);
+    expect(parseRawAmount("   ")).toBe(null);
+    expect(parseRawAmount("\n")).toBe(null);
+  });
+
+  it("returns null for hex and other non digit forms", () => {
+    expect(parseRawAmount("0x1f")).toBe(null);
+    expect(parseRawAmount("0b11")).toBe(null);
+    expect(parseRawAmount("-5")).toBe(null);
+    expect(parseRawAmount("+5")).toBe(null);
+    expect(parseRawAmount(" 5")).toBe(null);
+    expect(parseRawAmount("1e3")).toBe(null);
+  });
+
   it("returns null for null or undefined coerced to string", () => {
     expect(parseRawAmount("null")).toBe(null);
     expect(parseRawAmount("undefined")).toBe(null);
@@ -58,6 +73,11 @@ describe("formatRawUsdc", () => {
     expect(formatRawUsdc("abc")).toBe("—");
     expect(formatRawUsdc("12.34")).toBe("—");
     expect(formatRawUsdc("not a number")).toBe("—");
+  });
+
+  it("returns dash for blank and hex amounts", () => {
+    expect(formatRawUsdc("   ")).toBe("—");
+    expect(formatRawUsdc("0x1f")).toBe("—");
   });
 
   it("handles fractional USDC correctly", () => {

@@ -70,7 +70,11 @@ export function AddWebhookForm({ jwt, onWebhookAdded }: AddWebhookFormProps) {
           autoComplete="off"
         />
 
-        {addError && <p className="text-sm text-danger">{addError}</p>}
+        {addError && (
+          <p role="alert" className="text-sm text-danger">
+            {addError}
+          </p>
+        )}
 
         <Button
           type="submit"

@@ -14,6 +14,7 @@
  */
 
 import { describe, it, expect, vi } from "vitest";
+import { useState } from "react";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AmountPicker } from "./AmountPicker";
@@ -73,6 +74,49 @@ describe("AmountPicker – preset group", () => {
   });
 });
 
+describe("AmountPicker – preset preserved on focus", () => {
+  it("keeps the preset when tabbing through the custom field", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<AmountPicker value="5" onChange={onChange} presets={["5"]} />);
+
+    const preset = screen.getByRole("button", { name: /Tip \$5 USDC/i });
+    preset.focus();
+    await user.tab();
+
+    const input = screen.getByRole("textbox", { name: /enter custom tip amount/i });
+    expect(input).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(preset).toHaveAttribute("aria-pressed", "true");
+
+    await user.tab();
+    expect(input).not.toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(preset).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("replaces the preset when the user types in the custom field", async () => {
+    const user = userEvent.setup();
+
+    function ControlledAmountPicker() {
+      const [value, setValue] = useState("5");
+      return <AmountPicker value={value} onChange={setValue} />;
+    }
+
+    render(<ControlledAmountPicker />);
+    const input = screen.getByRole("textbox", { name: /enter custom tip amount/i });
+
+    await user.type(input, "3");
+
+    expect(input).toHaveValue("3");
+    expect(screen.getByRole("button", { name: /Tip \$5 USDC/i })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    expect(screen.queryAllByRole("button", { pressed: true })).toHaveLength(0);
+  });
+});
+
 describe("AmountPicker – restored amount", () => {
   it("shows a restored non-preset amount in the custom field", () => {
     const onChange = vi.fn();
@@ -123,6 +167,18 @@ describe("AmountPicker – custom input sanitisation", () => {
     fireEvent.change(input, { target: { value: "1.2.3" } });
     // "1.2.3" → parts: ["1","2","3"] → "1." + "23" = "1.23"
     expect(onChange).toHaveBeenCalledWith("1.23");
+  });
+
+  it("treats a comma as a decimal point", () => {
+    const onChange = vi.fn();
+    render(<AmountPicker value="" onChange={onChange} />);
+    const input = screen.getByLabelText(/enter custom tip amount/i);
+
+    fireEvent.change(input, { target: { value: "2,5" } });
+    expect(onChange).toHaveBeenCalledWith("2.5");
+
+    fireEvent.change(input, { target: { value: "1,2,3" } });
+    expect(onChange).toHaveBeenLastCalledWith("1.23");
   });
 
   it("allows a clean decimal value through unchanged", () => {

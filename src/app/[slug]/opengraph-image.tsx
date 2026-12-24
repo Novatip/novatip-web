@@ -21,6 +21,7 @@
 import { ImageResponse } from "next/og";
 import { resolverApi } from "@/lib/api";
 import { config } from "@/lib/config";
+import { normalizeSlug } from "@/lib/slug";
 import { truncateText } from "@/lib/truncate";
 
 export const runtime = "edge";
@@ -31,13 +32,16 @@ export const contentType = "image/png";
 /** Longest bio, in characters, that fits the card before it is shortened. */
 const BIO_MAX_CHARS = 100;
 
+/** Longest display name, in characters, before it is shortened. */
+const NAME_MAX_CHARS = 50;
+
 interface Props {
   // Next 15 resolves route params asynchronously, so this is a Promise.
   params: Promise<{ slug: string }>;
 }
 
 export default async function OgImage({ params }: Props) {
-  const slug = decodeURIComponent((await params).slug).replace(/^@/, "");
+  const slug = normalizeSlug((await params).slug);
 
   const siteHost = new URL(config.siteUrl).host;
   let displayName = `@${slug}`;
@@ -79,7 +83,7 @@ export default async function OgImage({ params }: Props) {
           lineHeight: 1.2,
         }}
       >
-        {displayName}
+        {truncateText(displayName, NAME_MAX_CHARS)}
       </div>
 
       {/* Slug */}

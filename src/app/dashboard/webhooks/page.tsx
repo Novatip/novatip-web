@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/Button";
 import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { CopyFallback } from "@/components/CopyFallback";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
+import { useDialogFocusTrap } from "@/hooks/useDialogFocusTrap";
 import { WebhookRow } from "@/components/webhooks/WebhookRow";
 import { AddWebhookForm } from "@/components/webhooks/AddWebhookForm";
 
@@ -55,8 +56,33 @@ export default function WebhooksPage() {
   const [rotating, setRotating] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const removeDialogRef = useRef<HTMLDivElement>(null);
+  const rotateDialogRef = useRef<HTMLDivElement>(null);
+  const removeButtonRef = useRef<HTMLButtonElement>(null);
+  const rotateButtonRef = useRef<HTMLButtonElement>(null);
 
   const { copy, copied, failed: copyFailed, reset: resetCopy } = useCopyToClipboard();
+
+  const cancelRemove = useCallback(() => {
+    setConfirmRemove(null);
+  }, []);
+
+  const cancelRotate = useCallback(() => {
+    setConfirmRotate(null);
+  }, []);
+
+  useDialogFocusTrap({
+    isOpen: !!confirmRemove,
+    onClose: cancelRemove,
+    containerRef: removeDialogRef,
+  });
+
+  useDialogFocusTrap({
+    isOpen: !!confirmRotate,
+    onClose: cancelRotate,
+    containerRef: rotateDialogRef,
+  });
+
   // ── Fetch list ─────────────────────────────────────────────────────────────
   const fetchWebhooks = useCallback(() => {
     if (!jwt) return;
@@ -118,20 +144,13 @@ export default function WebhooksPage() {
   }
 
   function requestRemove(id: string, url: string) {
+    removeButtonRef.current = document.activeElement as HTMLButtonElement;
     setConfirmRemove({ id, url });
   }
 
-  function cancelRemove() {
-    setConfirmRemove(null);
-  }
-
-  // ── Rotate secret ──────────────────────────────────────────────────────────
   function requestRotate(id: string, url: string) {
+    rotateButtonRef.current = document.activeElement as HTMLButtonElement;
     setConfirmRotate({ id, url });
-  }
-
-  function cancelRotate() {
-    setConfirmRotate(null);
   }
 
   async function handleRotate(id: string) {
@@ -142,7 +161,7 @@ export default function WebhooksPage() {
 
     try {
       const r = await webhookApi.rotateSecret(jwt, id);
-      setNewSecret({ webhookId: id, secret: r.secret });
+      setNewSecret({ webhookId: id, secret: r.webhook.secret });
       setSecretContext("rotated");
     } catch (e: unknown) {
       // Error handled silently
@@ -289,11 +308,9 @@ export default function WebhooksPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="confirm-remove-title"
-          onKeyDown={(e) => {
-            if (e.key === "Escape") cancelRemove();
-          }}
         >
           <div
+            ref={removeDialogRef}
             className="bg-surface border border-hairline rounded-2xl shadow-2xl max-w-md w-full mx-4 p-6 animate-slide-up"
             onClick={(e) => e.stopPropagation()}
           >
@@ -326,11 +343,9 @@ export default function WebhooksPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="confirm-rotate-title"
-          onKeyDown={(e) => {
-            if (e.key === "Escape") cancelRotate();
-          }}
         >
           <div
+            ref={rotateDialogRef}
             className="bg-surface border border-hairline rounded-2xl shadow-2xl max-w-md w-full mx-4 p-6 animate-slide-up"
             onClick={(e) => e.stopPropagation()}
           >

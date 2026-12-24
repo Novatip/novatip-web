@@ -93,11 +93,11 @@ describe("SplitsPage – save ordering", () => {
 
     // Wait for the page to load
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /save collaborator splits/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /save splits/i })).toBeInTheDocument();
     });
 
     // Click save
-    const saveButton = screen.getByRole("button", { name: /save collaborator splits/i });
+    const saveButton = screen.getByRole("button", { name: /save splits/i });
     await userEvent.click(saveButton);
 
     // Wait for save to complete
@@ -116,11 +116,11 @@ describe("SplitsPage – save ordering", () => {
 
     // Wait for the page to load
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /save collaborator splits/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /save splits/i })).toBeInTheDocument();
     });
 
     // Click save
-    const saveButton = screen.getByRole("button", { name: /save collaborator splits/i });
+    const saveButton = screen.getByRole("button", { name: /save splits/i });
     await userEvent.click(saveButton);
 
     // Wait for error to appear
@@ -150,7 +150,7 @@ describe("SplitsPage – save ordering", () => {
 
     // Wait for the page to load with initial splits
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /save collaborator splits/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /save splits/i })).toBeInTheDocument();
     });
 
     // Change the first split to 5000 bps
@@ -174,7 +174,7 @@ describe("SplitsPage – save ordering", () => {
     await userEvent.type(newBpsInputs[1]!, "5000");
 
     // Click save
-    const saveButton = screen.getByRole("button", { name: /save collaborator splits/i });
+    const saveButton = screen.getByRole("button", { name: /save splits/i });
     await userEvent.click(saveButton);
 
     // Wait for success message
@@ -201,11 +201,11 @@ describe("SplitsPage – backend error handling", () => {
 
     // Wait for the page to load
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /save collaborator splits/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /save splits/i })).toBeInTheDocument();
     });
 
     // Click save
-    const saveButton = screen.getByRole("button", { name: /save collaborator splits/i });
+    const saveButton = screen.getByRole("button", { name: /save splits/i });
     await userEvent.click(saveButton);
 
     // Wait for error to appear

@@ -25,8 +25,10 @@
 
 import type { Metadata } from "next";
 import { Header } from "@/components/Header";
+import { Footer } from "@/components/Footer";
 import { Card } from "@/components/ui/Card";
 import { LinkButton } from "@/components/ui/LinkButton";
+import { ClaimNameLink } from "./ClaimNameLink";
 
 export const metadata: Metadata = {
   title: "Creator not found — Novatip",
@@ -71,13 +73,13 @@ export default function CreatorNotFound() {
               <LinkButton href="/" size="lg" className="w-full">
                 Back to home
               </LinkButton>
-              <LinkButton href="/onboarding" size="lg" variant="ghost" className="w-full">
-                Claim this name for yourself
-              </LinkButton>
+              <ClaimNameLink />
             </div>
           </div>
         </Card>
       </main>
+
+      <Footer />
     </>
   );
 }

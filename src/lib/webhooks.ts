@@ -9,36 +9,6 @@ export function isValidHttpsUrl(value: string): boolean {
   }
 }
 
-/** Check if a webhook URL appears to target a private or local address. */
-export function isPublicWebhookUrl(value: string): boolean {
-  const trimmed = value.trim();
-  if (!trimmed) return false;
-  
-  try {
-    const url = new URL(trimmed);
-    const hostname = url.hostname.toLowerCase();
-    
-    // Check for localhost
-    if (hostname === "localhost" || hostname.endsWith(".local")) {
-      return false;
-    }
-    
-    // Check for IPv4 private ranges
-    const ipv4Match = hostname.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
-    if (ipv4Match) {
-      const [, a, b] = ipv4Match.map(Number);
-      // 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8
-      if (a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)) {
-        return false;
-      }
-    }
-    
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 function normalizeHostname(rawHostname: string): string {
   // Strip IPv6 brackets and trailing FQDN dot, then lowercase.
   return rawHostname
@@ -84,6 +54,15 @@ function isBlockedHostname(hostname: string): boolean {
     }
   }
 
+  // IPv4 private ranges: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8
+  const ipv4Match = host.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (ipv4Match) {
+    const [, a, b] = ipv4Match.map(Number);
+    if (a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)) {
+      return true;
+    }
+  }
+
   // IPv6 link-local (fe80::/10) and unique local (fc00::/7)
   if (
     host.startsWith('fe80:') ||
@@ -104,6 +83,7 @@ function isBlockedHostname(hostname: string): boolean {
   return false;
 }
 
+/** Check if a webhook URL appears to target a public address. */
 export function isPublicWebhookUrl(rawUrl: string): boolean {
   let parsed: URL;
   try {

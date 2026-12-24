@@ -82,3 +82,55 @@ describe("Leaderboard – copy address control", () => {
     );
   });
 });
+
+describe("Leaderboard – failed request", () => {
+  it("shows only the error, not the empty state", async () => {
+    topSupporters.mockRejectedValue(new Error("Network down"));
+    render(<Leaderboard jwt="jwt" />);
+
+    expect(await screen.findByText("Network down")).toBeInTheDocument();
+    expect(screen.queryByText(/no supporters yet/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("Leaderboard – rank text", () => {
+  const supporters = [
+    { fromAddress: ADDRESS, tipCount: 3, totalAmountRaw: "50000000" },
+    {
+      fromAddress: "GBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      tipCount: 2,
+      totalAmountRaw: "40000000",
+    },
+    {
+      fromAddress: "GCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      tipCount: 1,
+      totalAmountRaw: "30000000",
+    },
+    {
+      fromAddress: "GDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+      tipCount: 1,
+      totalAmountRaw: "20000000",
+    },
+  ];
+
+  it("exposes each row's rank as text and hides the medal from assistive technology", async () => {
+    topSupporters.mockResolvedValue({ supporters });
+    render(<Leaderboard jwt="jwt" />);
+
+    expect(await screen.findByText("Rank 1")).toBeInTheDocument();
+    expect(screen.getByText("Rank 2")).toBeInTheDocument();
+    expect(screen.getByText("Rank 3")).toBeInTheDocument();
+    expect(screen.getByText("Rank 4")).toBeInTheDocument();
+
+    const rows = screen.getAllByRole("listitem");
+    expect(rows).toHaveLength(4);
+    rows.forEach((row, i) => {
+      expect(row).toHaveTextContent(`Rank ${i + 1}`);
+    });
+
+    for (const medal of ["🥇", "🥈", "🥉"]) {
+      expect(screen.getByText(medal)).toHaveAttribute("aria-hidden", "true");
+    }
+    expect(screen.queryByLabelText("Rank 1")).not.toBeInTheDocument();
+  });
+});

@@ -8,7 +8,7 @@
  * exactly 10,000 before allowing a creator to save changes.
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Badge } from "@/components/ui/Badge";
@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { formatBps, splitEqually } from "@/lib/splits";
 import { formatNumber } from "@/lib/format";
 import type { Split } from "@/lib/types";
+import type { JarSyncResult } from "@/lib/jar";
 
 // Rows carry a client-only id so React can key on stable identity instead of
 // array index. It never leaves the component — see handleSave, which strips
@@ -61,7 +62,8 @@ function parseBpsInput(raw: string): number | null {
 
 interface SplitsManagerProps {
   initial: Split[];
-  onSave: (splits: Split[]) => Promise<void>;
+  /** May resolve with the on-chain sync result so an unchanged save can say so. */
+  onSave: (splits: Split[]) => Promise<void | JarSyncResult>;
   disabled?: boolean;
   /**
    * The creator's own connected wallet, if known. Used only to warn when it
@@ -70,6 +72,8 @@ interface SplitsManagerProps {
    * (a charity jar) but far more often a mistake.
    */
   connectedAddress?: string;
+  /** Called with true while a save is in flight and false when it ends. */
+  onSavingChange?: (saving: boolean) => void;
 }
 
 export function SplitsManager({
@@ -77,16 +81,36 @@ export function SplitsManager({
   onSave,
   disabled = false,
   connectedAddress,
+  onSavingChange,
 }: SplitsManagerProps) {
   const [rows, setRows] = useState<SplitRowState[]>(
     (initial.length > 0 ? initial : [{ to: "", bps: 10000 }]).map(withId),
   );
   const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    onSavingChange?.(saving);
+  }, [saving, onSavingChange]);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [unchanged, setUnchanged] = useState(false);
   // True while the "your wallet isn't in this list" warning is up, waiting
   // for the creator to either back out or confirm it is intentional.
   const [confirmingMissingWallet, setConfirmingMissingWallet] = useState(false);
+
+  // The warning replaces the Save button, so focus has to be moved into the
+  // warning and handed back to the button when the creator goes back.
+  const warningRef = useRef<HTMLDivElement>(null);
+  const saveButtonRef = useRef<HTMLButtonElement>(null);
+  const restoreFocusRef = useRef(false);
+
+  useEffect(() => {
+    if (confirmingMissingWallet) {
+      warningRef.current?.focus();
+    } else if (restoreFocusRef.current) {
+      restoreFocusRef.current = false;
+      saveButtonRef.current?.focus();
+    }
+  }, [confirmingMissingWallet]);
 
   const parsedBps = rows.map((r) => parseBpsInput(r.bps));
   const totalBps = parsedBps.reduce<number>((s, v) => s + (v ?? 0), 0);
@@ -110,19 +134,47 @@ export function SplitsManager({
     !!connectedAddress &&
     !rows.some((r) => normalizeAddress(r.to) === normalizeAddress(connectedAddress));
 
-  function updateRow(index: number, field: keyof Split, value: string) {
+  // Any change to the rows makes the last save result out of date.
+  function clearSaveStatus() {
     setSuccess(false);
+    setError(null);
+  }
+
+  function updateRow(index: number, field: keyof Split, value: string) {
+    clearSaveStatus();
     setConfirmingMissingWallet(false);
-    setRows((prev) => prev.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
+    // Pasted addresses often carry stray spaces, which would fail validation.
+    const next = field === "to" ? value.trim() : value;
+    setRows((prev) => prev.map((row, i) => (i === index ? { ...row, [field]: next } : row)));
+  }
+
+  // Fills the first empty address row when there is one, else appends a row
+  // (unless the recipient cap is already reached).
+  const hasEmptyRow = rows.some((r) => r.to.trim() === "");
+  const canAddWallet = walletMissing && (hasEmptyRow || rows.length < MAX_RECIPIENTS);
+
+  function addMyWallet() {
+    if (!connectedAddress || !canAddWallet) return;
+    setSuccess(false);
+    setUnchanged(false);
+    setConfirmingMissingWallet(false);
+    setRows((prev) => {
+      const empty = prev.findIndex((r) => r.to.trim() === "");
+      if (empty !== -1) {
+        return prev.map((row, i) => (i === empty ? { ...row, to: connectedAddress } : row));
+      }
+      return [...prev, { id: crypto.randomUUID(), to: connectedAddress, bps: "" }];
+    });
   }
 
   function addRow() {
+    clearSaveStatus();
     setConfirmingMissingWallet(false);
     setRows((prev) => [...prev, { id: crypto.randomUUID(), to: "", bps: "" }]);
   }
 
   function splitEvenly() {
-    setSuccess(false);
+    clearSaveStatus();
     setConfirmingMissingWallet(false);
     const shares = splitEqually(rows.length);
     setRows((prev) => prev.map((row, i) => ({ ...row, bps: String(shares[i]) })));
@@ -130,6 +182,7 @@ export function SplitsManager({
 
   function removeRow(index: number) {
     if (rows.length === 1) return;
+    clearSaveStatus();
     setConfirmingMissingWallet(false);
     setRows((prev) => prev.filter((_, i) => i !== index));
   }
@@ -146,18 +199,28 @@ export function SplitsManager({
     void handleSave();
   }
 
+  function cancelMissingWalletConfirm() {
+    restoreFocusRef.current = true;
+    setConfirmingMissingWallet(false);
+  }
+
   async function handleSave() {
     if (!canSave) return;
     setConfirmingMissingWallet(false);
     setSaving(true);
     setError(null);
     setSuccess(false);
+    setUnchanged(false);
     try {
       // The id is a client-only React key, and bps is parsed from the raw
       // input here (canSave already guarantees every row parses cleanly) —
       // the backend and contract only ever expect finite integer { to, bps }.
-      await onSave(rows.map((row) => ({ to: row.to, bps: parseBpsInput(row.bps)! })));
-      setSuccess(true);
+      const result = await onSave(
+        rows.map((row) => ({ to: row.to, bps: parseBpsInput(row.bps)! })),
+      );
+      // The chain already matched, so the wallet never opened and nothing was written.
+      if (result === "unchanged") setUnchanged(true);
+      else setSuccess(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save splits.");
     } finally {
@@ -261,6 +324,17 @@ export function SplitsManager({
             + Add collaborator
           </Button>
         )}
+        {walletMissing && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={addMyWallet}
+            disabled={saving || disabled || !canAddWallet}
+          >
+            Add my wallet
+          </Button>
+        )}
         <Button
           type="button"
           variant="ghost"
@@ -318,10 +392,20 @@ export function SplitsManager({
           Splits saved successfully!
         </p>
       )}
+      {unchanged && (
+        <p role="status" className="text-sm text-fg-subtle">
+          No changes to save on-chain.
+        </p>
+      )}
 
       {/* Missing-wallet warning — gates the save once rather than blocking it */}
       {confirmingMissingWallet ? (
-        <div className="rounded-xl bg-warning/10 border border-warning/20 px-4 py-3 flex flex-col gap-3">
+        <div
+          ref={warningRef}
+          tabIndex={-1}
+          role="alert"
+          className="rounded-xl bg-warning/10 border border-warning/20 px-4 py-3 flex flex-col gap-3 focus:outline-none focus:ring-2 focus:ring-brand-500/50"
+        >
           <p className="text-sm text-fg">
             Your connected wallet
             {connectedAddress && (
@@ -340,7 +424,7 @@ export function SplitsManager({
               variant="ghost"
               size="md"
               className="flex-1"
-              onClick={() => setConfirmingMissingWallet(false)}
+              onClick={cancelMissingWalletConfirm}
             >
               Go back
             </Button>
@@ -349,7 +433,6 @@ export function SplitsManager({
               size="md"
               className="flex-1"
               onClick={() => void handleSave()}
-              aria-label="Save splits without my wallet as a recipient"
             >
               Save anyway
             </Button>
@@ -357,12 +440,12 @@ export function SplitsManager({
         </div>
       ) : (
         <Button
+          ref={saveButtonRef}
           size="lg"
           className="w-full"
           disabled={!canSave}
           loading={saving}
           onClick={requestSave}
-          aria-label="Save collaborator splits"
         >
           {saving ? "Saving…" : "Save splits"}
         </Button>

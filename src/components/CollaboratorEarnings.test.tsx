@@ -72,8 +72,8 @@ describe("CollaboratorEarnings", () => {
   it("lists each collaborator with a shortened address and formatted amount", async () => {
     collaborators.mockResolvedValue({
       collaborators: [
-        { address: ADDRESS_1, totalAmountRaw: "50000000" },
-        { address: ADDRESS_2, totalAmountRaw: "125000000" },
+        { to: ADDRESS_1, bps: 5000, sharePercent: 50, totalEarnedRaw: "50000000" },
+        { to: ADDRESS_2, bps: 5000, sharePercent: 50, totalEarnedRaw: "125000000" },
       ],
     });
     render(<CollaboratorEarnings jwt="token" />);
@@ -92,8 +92,8 @@ describe("CollaboratorEarnings", () => {
   it("prints a dash for an amount it cannot parse", async () => {
     collaborators.mockResolvedValue({
       collaborators: [
-        { address: ADDRESS_1, totalAmountRaw: "not-a-number" },
-        { address: ADDRESS_2, totalAmountRaw: "50000000" },
+        { to: ADDRESS_1, bps: 5000, sharePercent: 50, totalEarnedRaw: "not-a-number" },
+        { to: ADDRESS_2, bps: 5000, sharePercent: 50, totalEarnedRaw: "50000000" },
       ],
     });
     render(<CollaboratorEarnings jwt="token" />);
@@ -104,5 +104,15 @@ describe("CollaboratorEarnings", () => {
     expect(within(rows[0]).queryByText(/\$/)).not.toBeInTheDocument();
     // A malformed row does not affect its neighbours.
     expect(within(rows[1]).getByText(`$${formatUsdc(50000000n, 2)}`)).toBeInTheDocument();
+  });
+});
+
+describe("CollaboratorEarnings – failed request", () => {
+  it("shows only the error, not the empty state", async () => {
+    collaborators.mockRejectedValue(new Error("Network down"));
+    render(<CollaboratorEarnings jwt="token" />);
+
+    expect(await screen.findByText("Network down")).toBeInTheDocument();
+    expect(screen.queryByText(/no collaborators yet/i)).not.toBeInTheDocument();
   });
 });

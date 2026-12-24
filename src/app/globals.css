@@ -31,14 +31,14 @@
     --color-fg: 15 23 42; /* slate-900 */
     --color-fg-muted: 51 65 85; /* slate-700 */
     --color-fg-subtle: 71 85 105; /* slate-600 */
-    --color-fg-faint: 100 116 139; /* slate-500 */
-    --color-fg-dim: 148 163 184; /* slate-400 */
+    --color-fg-faint: 84 99 121; /* between slate-600 and 500 */
+    --color-fg-dim: 100 116 139; /* slate-500 */
 
     /* Accent + status — deepened so they stay readable on light surfaces. */
     --color-accent: 2 132 199; /* brand-600  */
     --color-accent-strong: 3 105 161; /* brand-700  */
-    --color-success: 22 163 74; /* green-600  */
-    --color-warning: 202 138 4; /* yellow-600 */
+    --color-success: 21 128 61; /* green-700  */
+    --color-warning: 180 83 9; /* amber-700  */
     --color-danger: 220 38 38; /* red-600    */
 
     /* USDC badge — brand blue (#2775ca) on light. */
@@ -58,8 +58,8 @@
     --color-fg: 243 244 246; /* gray-100 */
     --color-fg-muted: 209 213 219; /* gray-300 */
     --color-fg-subtle: 156 163 175; /* gray-400 */
-    --color-fg-faint: 107 114 128; /* gray-500 */
-    --color-fg-dim: 75 85 99; /* gray-600 */
+    --color-fg-faint: 135 142 155; /* between gray-500 and 400 */
+    --color-fg-dim: 115 122 136; /* between gray-600 and 500 */
 
     --color-accent: 56 189 248; /* brand-400  */
     --color-accent-strong: 125 211 252; /* brand-300  */

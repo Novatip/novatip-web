@@ -15,6 +15,7 @@ import { shortenAddress } from "@novatip/sdk";
 import { formatRawUsdc } from "@/lib/rawAmount";
 import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
 import { CopyAddressButton } from "@/components/CopyAddressButton";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { cn } from "@/lib/utils";
 
 interface Supporter {
@@ -91,9 +92,9 @@ export function Leaderboard({ jwt, limit = 10, slug }: LeaderboardProps) {
 
       {/* Non-blocking error notice — shown above the list so stale data remains visible */}
       {error && (
-        <p className="mb-3 text-sm text-danger" role="alert">
-          {error}
-        </p>
+        <div className="mb-3">
+          <ErrorPanel message={error} onRetry={fetchSupporters} retrying={loading} />
+        </div>
       )}
 
       {!loading && !error && supporters.length === 0 && (
@@ -136,17 +137,13 @@ function SupporterRow({ supporter, rank }: SupporterRowProps) {
       )}
     >
       {/* Rank. The medal is decoration on top of the rank, so it is hidden from
-          assistive technology — otherwise the first row announces both the
-          label and the emoji, e.g. "Rank 1, first place medal". */}
-      <span
-        className="w-6 shrink-0 text-center text-sm tabular-nums"
-        aria-label={`Rank ${rank + 1}`}
-      >
+          assistive technology; the rank itself is exposed as visually hidden
+          text because a label on a generic span is not reliably announced. */}
+      <span className="w-6 shrink-0 text-center text-sm tabular-nums">
         <span aria-hidden="true">
-          {medal ?? (
-            <span className="font-mono text-xs text-fg-dim">{rank + 1}</span>
-          )}
+          {medal ?? <span className="font-mono text-xs text-fg-dim">{rank + 1}</span>}
         </span>
+        <span className="sr-only">Rank {rank + 1}</span>
       </span>
 
       {/* Address + copy control */}

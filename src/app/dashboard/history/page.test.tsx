@@ -58,8 +58,11 @@ function makeTips(count: number, startId = 0) {
 /** First page is full (so "Load more" shows); the second page is short. */
 function twoPages(secondPageSize: number) {
   recent
-    .mockResolvedValueOnce({ tips: makeTips(PAGE_SIZE, 0) })
-    .mockResolvedValueOnce({ tips: makeTips(secondPageSize, PAGE_SIZE) });
+    .mockResolvedValueOnce({ tips: makeTips(PAGE_SIZE, 0), nextCursor: "c1" })
+    .mockResolvedValueOnce({
+      tips: makeTips(secondPageSize, PAGE_SIZE),
+      nextCursor: secondPageSize === PAGE_SIZE ? "c2" : null,
+    });
 }
 
 // ── Announcement ──────────────────────────────────────────────────────────────
@@ -75,7 +78,7 @@ describe("HistoryPage – load more announcement", () => {
     await user.click(button);
 
     const status = await screen.findByRole("status");
-    await waitFor(() => expect(status).toHaveTextContent("3 more tips loaded."));
+    await waitFor(() => expect(status).toHaveTextContent("3 more tips loaded. 23 tips shown."));
     expect(status).toHaveAttribute("aria-live", "polite");
   });
 
@@ -89,7 +92,44 @@ describe("HistoryPage – load more announcement", () => {
     await user.click(button);
 
     const status = await screen.findByRole("status");
-    await waitFor(() => expect(status).toHaveTextContent("1 more tip loaded."));
+    await waitFor(() => expect(status).toHaveTextContent("1 more tip loaded. 21 tips shown."));
+  });
+
+  it("announces every full page differently so the live region changes each time", async () => {
+    recent
+      .mockResolvedValueOnce({ tips: makeTips(PAGE_SIZE, 0), nextCursor: "c1" })
+      .mockResolvedValueOnce({ tips: makeTips(PAGE_SIZE, PAGE_SIZE), nextCursor: "c2" })
+      .mockResolvedValueOnce({ tips: makeTips(PAGE_SIZE, PAGE_SIZE * 2), nextCursor: "c3" });
+    const user = userEvent.setup();
+
+    render(<HistoryPage />);
+
+    await user.click(await screen.findByRole("button", { name: "Load more" }));
+    const status = await screen.findByRole("status");
+    await waitFor(() =>
+      expect(status).toHaveTextContent("20 more tips loaded. 40 tips shown."),
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Load more" }));
+    await waitFor(() =>
+      expect(status).toHaveTextContent("20 more tips loaded. 60 tips shown."),
+    );
+  });
+
+  it("does not announce zero tips when the only page was exactly full", async () => {
+    recent
+      .mockResolvedValueOnce({ tips: makeTips(PAGE_SIZE, 0), nextCursor: "c1" })
+      .mockResolvedValueOnce({ tips: [], nextCursor: null });
+    const user = userEvent.setup();
+
+    render(<HistoryPage />);
+
+    await user.click(await screen.findByRole("button", { name: "Load more" }));
+
+    const status = await screen.findByRole("status");
+    await waitFor(() => expect(status).toHaveTextContent("No more tips to load."));
+    expect(status).not.toHaveTextContent(/\b0 more tips/);
+    expect(screen.getByText(/that.s all your tips/i)).toBeInTheDocument();
   });
 
   it("does not announce anything for the initial page load", async () => {
@@ -106,8 +146,11 @@ describe("HistoryPage – load more announcement", () => {
 
 describe("HistoryPage – in-flight state", () => {
   it("conveys the in-flight state on the button while the request is pending", async () => {
-    let resolveSecond: (value: { tips: ReturnType<typeof makeTips> }) => void;
-    recent.mockResolvedValueOnce({ tips: makeTips(PAGE_SIZE, 0) }).mockImplementationOnce(
+    let resolveSecond: (value: {
+      tips: ReturnType<typeof makeTips>;
+      nextCursor: string | null;
+    }) => void;
+    recent.mockResolvedValueOnce({ tips: makeTips(PAGE_SIZE, 0), nextCursor: "c1" }).mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           resolveSecond = resolve;
@@ -128,7 +171,7 @@ describe("HistoryPage – in-flight state", () => {
     // A full second page, so there is still more to fetch and the button
     // legitimately remains. A short page sets hasMore false and replaces it
     // with the "that's all" message, which is a different behaviour.
-    resolveSecond!({ tips: makeTips(PAGE_SIZE, PAGE_SIZE) });
+    resolveSecond!({ tips: makeTips(PAGE_SIZE, PAGE_SIZE), nextCursor: "c2" });
 
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Load more" })).not.toHaveAttribute("aria-busy"),
@@ -151,7 +194,7 @@ describe("HistoryPage – focus", () => {
 
     await screen.findByRole("status");
     await waitFor(() =>
-      expect(screen.getByRole("status")).toHaveTextContent(`${PAGE_SIZE} more tips loaded.`),
+      expect(screen.getByRole("status")).toHaveTextContent(`${PAGE_SIZE} more tips loaded. ${PAGE_SIZE * 2} tips shown.`),
     );
 
     expect(button).toHaveFocus();
@@ -161,13 +204,12 @@ describe("HistoryPage – focus", () => {
 // ── Pagination rules ──────────────────────────────────────────────────────────
 
 describe("HistoryPage – pagination", () => {
-  it("appends a second page without duplicating a row repeated across the offset boundary", async () => {
-    // The component's own comment explains why this happens: a tip indexed
-    // between pages shifts the offset by one, repeating the last row of the
-    // previous page. tip-19 (the last id of page one) is repeated here.
+  it("appends a second page without duplicating a row repeated across the page boundary", async () => {
+    // The component skips ids it already shows, in case a page repeats a
+    // row. tip-19 (the last id of page one) is repeated here.
     recent
-      .mockResolvedValueOnce({ tips: makeTips(PAGE_SIZE, 0) }) // tip-0..tip-19
-      .mockResolvedValueOnce({ tips: makeTips(5, PAGE_SIZE - 1) }); // tip-19..tip-23
+      .mockResolvedValueOnce({ tips: makeTips(PAGE_SIZE, 0), nextCursor: "c1" }) // tip-0..tip-19
+      .mockResolvedValueOnce({ tips: makeTips(5, PAGE_SIZE - 1), nextCursor: null }); // tip-19..tip-23
     const user = userEvent.setup();
 
     render(<HistoryPage />);
@@ -183,7 +225,8 @@ describe("HistoryPage – pagination", () => {
       // filtered out as already shown, not appended a second time.
       expect(screen.getAllByRole("row")).toHaveLength(PAGE_SIZE + 4 + 1);
     });
-    expect(recent).toHaveBeenNthCalledWith(2, "jwt", PAGE_SIZE, expect.anything(), PAGE_SIZE);
+    // The cursor from the first page is handed back for the second.
+    expect(recent).toHaveBeenNthCalledWith(2, "jwt", PAGE_SIZE, expect.anything(), "c1");
   });
 
   it("shows the cap message once the loaded total reaches RECENT_TIPS_MAX_LIMIT", async () => {
