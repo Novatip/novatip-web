@@ -45,16 +45,6 @@ export function AmountPicker({
     onChange(preset);
   }
 
-  function handleCustomFocus() {
-    // Only clear the amount when the user is switching away from a preset.
-    // If they tab through the custom field (or re-focus it while it is
-    // already active) the existing value should be preserved so the tip
-    // button stays enabled and the amount summary does not disappear.
-    if (isPreset) {
-      onChange("");
-    }
-  }
-
   function handleCustomChange(e: React.ChangeEvent<HTMLInputElement>) {
     // Allow only valid decimal input
     // A comma is the decimal key on many keypads, so read it as a dot.
@@ -146,7 +136,6 @@ export function AmountPicker({
           placeholder="Custom amount"
           disabled={disabled}
           value={isCustom ? value : ""}
-          onFocus={handleCustomFocus}
           onChange={handleCustomChange}
           className={cn(
             "w-full rounded-xl bg-surface-strong border pl-8 pr-16 py-3 text-sm text-fg",
