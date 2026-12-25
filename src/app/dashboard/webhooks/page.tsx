@@ -338,8 +338,9 @@ export default function WebhooksPage() {
               Rotate signing secret?
             </h2>
             <p className="text-sm text-fg-subtle mb-4">
-              This will generate a new secret and invalidate the old one immediately. Update your
-              endpoint to use the new secret before rotating.
+              This will generate a new secret and invalidate the old one immediately. Deliveries
+              will fail verification until you update your endpoint with the new secret, which is
+              shown next.
             </p>
             <div className="rounded-lg bg-surface-strong border border-hairline px-3 py-2 mb-6">
               <p className="text-xs font-mono text-fg break-all">{confirmRotate.url}</p>

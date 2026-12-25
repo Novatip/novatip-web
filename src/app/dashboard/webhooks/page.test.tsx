@@ -297,7 +297,11 @@ describe("WebhooksPage – Rotate secret flow", () => {
     await user.click(rotateBtn);
 
     expect(screen.getByText("Rotate signing secret?")).toBeInTheDocument();
-    expect(screen.getByText(/This will generate a new secret/i)).toBeInTheDocument();
+    expect(screen.getByText(/invalidate the old one immediately/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Deliveries will fail verification until you update your endpoint/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/with the new secret, which is shown next/i)).toBeInTheDocument();
     // The URL is also shown in the list behind the dialog, so look inside it.
     const dialog = screen.getByRole("dialog", { name: /Rotate signing secret/i });
     expect(within(dialog).getByText("https://example.com/webhook1")).toBeInTheDocument();
