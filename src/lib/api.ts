@@ -168,6 +168,35 @@ async function fetchOnce(
   }
 }
 
+/**
+ * Pick a message for a failed response. Prefers `error.message`, then the first
+ * `formErrors` or `fieldErrors` entry (the validation shape), then a generic
+ * sentence with the status code, so the result is never empty.
+ */
+function errorMessageFrom(
+  err: Record<string, unknown> | undefined,
+  status: number,
+  statusText: string,
+): string {
+  const first = (list: unknown): string | undefined =>
+    Array.isArray(list) ? list.find((m): m is string => typeof m === "string" && !!m) : undefined;
+
+  const message = err?.["message"];
+  if (typeof message === "string" && message) return message;
+
+  const fieldErrors = err?.["fieldErrors"];
+  const fieldMessage =
+    fieldErrors && typeof fieldErrors === "object"
+      ? Object.values(fieldErrors).map(first).find(Boolean)
+      : undefined;
+
+  return (
+    first(err?.["formErrors"]) ??
+    fieldMessage ??
+    (statusText || `The request failed (status ${status}). Please try again.`)
+  );
+}
+
 async function request<T>(path: string, init: RequestOptions = {}, jwt?: string): Promise<T> {
   const headers: Record<string, string> = {
     ...(init.body ? { "Content-Type": "application/json" } : {}),
@@ -215,7 +244,7 @@ async function request<T>(path: string, init: RequestOptions = {}, jwt?: string)
     throw new ApiError(
       res.status,
       (err?.["code"] as string) ?? "UNKNOWN",
-      (err?.["message"] as string) ?? res.statusText,
+      errorMessageFrom(err, res.status, res.statusText),
     );
   }
 
@@ -363,7 +392,7 @@ export const creatorApi = {
 // ── Resolver ──────────────────────────────────────────────────────────────────
 
 export interface PublicTip {
-  id: string;
+  txHash: string;
   fromAddress: string;
   amount: string;
   message: string;
@@ -375,13 +404,17 @@ export interface ResolvedPage {
   tipUrl: string;
   qrSvgUrl: string;
   qrPngUrl: string;
-  /** Not returned by every backend version; treat a missing list as empty. */
-  recentTips?: PublicTip[];
 }
 
 export const resolverApi = {
   resolve: (slug: string, options?: RequestOptions) =>
     request<ResolvedPage>(`/resolve/${encodeURIComponent(slug)}`, options),
+};
+
+export const publicApi = {
+  /** The public supporters feed: GET /public/:slug/recent. */
+  recentTips: (slug: string, options?: RequestOptions) =>
+    request<{ tips: PublicTip[] }>(`/public/${encodeURIComponent(slug)}/recent`, options),
 };
 
 // ── Analytics ─────────────────────────────────────────────────────────────────
@@ -427,7 +460,7 @@ export const analyticsApi = {
       jwt,
     ),
 
-  recent: (jwt: string, limit = 20, options?: RequestOptions, offset = 0) =>
+  recent: (jwt: string, limit = 20, options?: RequestOptions, cursor?: string | null) =>
     request<{
       tips: Array<{
         id: string;
@@ -438,9 +471,13 @@ export const analyticsApi = {
         messageHidden?: boolean;
         txHash?: string;
       }>;
+      /** Pass back as `cursor` for the next older page; `null` on the last page. */
+      nextCursor: string | null;
     }>(
       // Clamped here so no caller can send a limit the backend rejects.
-      `/analytics/recent?limit=${Math.min(Math.max(limit, 1), RECENT_TIPS_MAX_LIMIT)}&offset=${Math.max(offset, 0)}`,
+      `/analytics/recent?limit=${Math.min(Math.max(limit, 1), RECENT_TIPS_MAX_LIMIT)}${
+        cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""
+      }`,
       options,
       jwt,
     ),
@@ -448,8 +485,10 @@ export const analyticsApi = {
   collaborators: (jwt: string, options?: RequestOptions) =>
     request<{
       collaborators: Array<{
-        address: string;
-        totalAmountRaw: string;
+        to: string;
+        bps: number;
+        sharePercent: number;
+        totalEarnedRaw: string;
       }>;
     }>("/analytics/collaborators", options, jwt),
 };
@@ -483,12 +522,11 @@ export const notificationsApi = {
 
 export interface WebhookDelivery {
   id: string;
-  status: number;
-  attempt: number;
-  createdAt: string;
-  success?: boolean;
-  /** The receiver's reply, or the transport error. */
-  response?: string | null;
+  /** `null` when the request never got an answer. */
+  statusCode: number | null;
+  success: boolean;
+  response: string | null;
+  attemptedAt: string;
 }
 
 export const webhookApi = {

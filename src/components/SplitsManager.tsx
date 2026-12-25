@@ -8,7 +8,7 @@
  * exactly 10,000 before allowing a creator to save changes.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Badge } from "@/components/ui/Badge";
@@ -97,6 +97,21 @@ export function SplitsManager({
   // for the creator to either back out or confirm it is intentional.
   const [confirmingMissingWallet, setConfirmingMissingWallet] = useState(false);
 
+  // The warning replaces the Save button, so focus has to be moved into the
+  // warning and handed back to the button when the creator goes back.
+  const warningRef = useRef<HTMLDivElement>(null);
+  const saveButtonRef = useRef<HTMLButtonElement>(null);
+  const restoreFocusRef = useRef(false);
+
+  useEffect(() => {
+    if (confirmingMissingWallet) {
+      warningRef.current?.focus();
+    } else if (restoreFocusRef.current) {
+      restoreFocusRef.current = false;
+      saveButtonRef.current?.focus();
+    }
+  }, [confirmingMissingWallet]);
+
   const parsedBps = rows.map((r) => parseBpsInput(r.bps));
   const totalBps = parsedBps.reduce<number>((s, v) => s + (v ?? 0), 0);
   const bpsValid =
@@ -128,7 +143,9 @@ export function SplitsManager({
   function updateRow(index: number, field: keyof Split, value: string) {
     clearSaveStatus();
     setConfirmingMissingWallet(false);
-    setRows((prev) => prev.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
+    // Pasted addresses often carry stray spaces, which would fail validation.
+    const next = field === "to" ? value.trim() : value;
+    setRows((prev) => prev.map((row, i) => (i === index ? { ...row, [field]: next } : row)));
   }
 
   // Fills the first empty address row when there is one, else appends a row
@@ -180,6 +197,11 @@ export function SplitsManager({
       return;
     }
     void handleSave();
+  }
+
+  function cancelMissingWalletConfirm() {
+    restoreFocusRef.current = true;
+    setConfirmingMissingWallet(false);
   }
 
   async function handleSave() {
@@ -378,7 +400,12 @@ export function SplitsManager({
 
       {/* Missing-wallet warning — gates the save once rather than blocking it */}
       {confirmingMissingWallet ? (
-        <div className="rounded-xl bg-warning/10 border border-warning/20 px-4 py-3 flex flex-col gap-3">
+        <div
+          ref={warningRef}
+          tabIndex={-1}
+          role="alert"
+          className="rounded-xl bg-warning/10 border border-warning/20 px-4 py-3 flex flex-col gap-3 focus:outline-none focus:ring-2 focus:ring-brand-500/50"
+        >
           <p className="text-sm text-fg">
             Your connected wallet
             {connectedAddress && (
@@ -397,7 +424,7 @@ export function SplitsManager({
               variant="ghost"
               size="md"
               className="flex-1"
-              onClick={() => setConfirmingMissingWallet(false)}
+              onClick={cancelMissingWalletConfirm}
             >
               Go back
             </Button>
@@ -413,6 +440,7 @@ export function SplitsManager({
         </div>
       ) : (
         <Button
+          ref={saveButtonRef}
           size="lg"
           className="w-full"
           disabled={!canSave}

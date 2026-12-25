@@ -91,7 +91,7 @@ export function SlugRenameCard({ jwt, creator, onUpdate }: SlugRenameCardProps) 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Rename your slug</CardTitle>
+        <CardTitle level={2}>Rename your slug</CardTitle>
       </CardHeader>
 
       <div className="flex flex-col gap-4">

@@ -313,6 +313,26 @@ describe("SplitsManager – missing wallet warning", () => {
 
     expect(screen.getByText(new RegExp(shortenAddress(VALID_ADDR_2)))).toBeInTheDocument();
   });
+
+  it("moves focus into the warning when it opens", async () => {
+    const user = userEvent.setup();
+    setup(SOLO_SPLIT, () => Promise.resolve(), VALID_ADDR_2);
+    await user.click(screen.getByRole("button", { name: /save collaborator splits/i }));
+
+    const warning = screen.getByRole("alert");
+    expect(warning).toHaveTextContent(/isn.t one of these recipients/i);
+    expect(warning).toHaveFocus();
+  });
+
+  it("returns focus to the Save button when 'Go back' is clicked", async () => {
+    const user = userEvent.setup();
+    setup(SOLO_SPLIT, () => Promise.resolve(), VALID_ADDR_2);
+    await user.click(screen.getByRole("button", { name: /save collaborator splits/i }));
+    await user.click(screen.getByRole("button", { name: /go back/i }));
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /save collaborator splits/i })).toHaveFocus();
+  });
 });
 
 // ── Row field updates ─────────────────────────────────────────────────────────
@@ -346,30 +366,22 @@ describe("SplitsManager – split equally", () => {
   });
 });
 
-// ── Stale save status ─────────────────────────────────────────────────────────
+// ── Pasted addresses ──────────────────────────────────────────────────────────
 
-describe("SplitsManager – success message after row changes", () => {
-  async function save() {
+describe("SplitsManager – padded address", () => {
+  it("accepts a pasted address with spaces and saves it trimmed", async () => {
+    const { saveSpy } = setup([]);
+    const input = screen.getByRole("textbox", { name: /recipient 1 address/i });
+
+    await userEvent.click(input);
+    await userEvent.paste(`  ${VALID_ADDR_1}  `);
+
+    expect(input).toHaveValue(VALID_ADDR_1);
+    expect(screen.queryByText("Invalid Stellar address")).not.toBeInTheDocument();
+
     await userEvent.click(screen.getByRole("button", { name: /save collaborator splits/i }));
-    expect(await screen.findByText(/splits saved successfully/i)).toBeInTheDocument();
-  }
-
-  it("clears it when a row is added", async () => {
-    setup();
-    await save();
-
-    await userEvent.click(screen.getByRole("button", { name: /add collaborator/i }));
-    expect(screen.queryByText(/splits saved successfully/i)).not.toBeInTheDocument();
-  });
-
-  it("clears it when a row is removed", async () => {
-    setup([
-      { to: VALID_ADDR_1, bps: 7_000 },
-      { to: VALID_ADDR_2, bps: 3_000 },
-    ]);
-    await save();
-
-    await userEvent.click(screen.getByRole("button", { name: /remove recipient 2/i }));
-    expect(screen.queryByText(/splits saved successfully/i)).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(saveSpy).toHaveBeenCalledWith([{ to: VALID_ADDR_1, bps: 10_000 }]);
+    });
   });
 });

@@ -14,6 +14,7 @@
  */
 
 import { describe, it, expect, vi } from "vitest";
+import { useState } from "react";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AmountPicker } from "./AmountPicker";
@@ -70,6 +71,49 @@ describe("AmountPicker – preset group", () => {
 
     expect(buttons).toHaveLength(5);
     expect(within(group).getByRole("button", { name: /Tip \$5 USDC/i })).toBeInTheDocument();
+  });
+});
+
+describe("AmountPicker – preset preserved on focus", () => {
+  it("keeps the preset when tabbing through the custom field", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<AmountPicker value="5" onChange={onChange} presets={["5"]} />);
+
+    const preset = screen.getByRole("button", { name: /Tip \$5 USDC/i });
+    preset.focus();
+    await user.tab();
+
+    const input = screen.getByRole("textbox", { name: /enter custom tip amount/i });
+    expect(input).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(preset).toHaveAttribute("aria-pressed", "true");
+
+    await user.tab();
+    expect(input).not.toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(preset).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("replaces the preset when the user types in the custom field", async () => {
+    const user = userEvent.setup();
+
+    function ControlledAmountPicker() {
+      const [value, setValue] = useState("5");
+      return <AmountPicker value={value} onChange={setValue} />;
+    }
+
+    render(<ControlledAmountPicker />);
+    const input = screen.getByRole("textbox", { name: /enter custom tip amount/i });
+
+    await user.type(input, "3");
+
+    expect(input).toHaveValue("3");
+    expect(screen.getByRole("button", { name: /Tip \$5 USDC/i })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    expect(screen.queryAllByRole("button", { pressed: true })).toHaveLength(0);
   });
 });
 
@@ -229,5 +273,29 @@ describe("AmountPicker – accessible validation", () => {
 
     expect(input).toHaveAttribute("aria-invalid", "false");
     expect(input).not.toHaveAttribute("aria-describedby");
+  });
+});
+
+// ── Partial decimals ──────────────────────────────────────────────────────────
+
+describe("AmountPicker – partial decimals", () => {
+  it("shows no error while a trailing dot is typed", () => {
+    const { rerender } = render(<AmountPicker value="" onChange={vi.fn()} />);
+    const input = screen.getByLabelText(/enter custom tip amount/i);
+    fireEvent.focus(input);
+    rerender(<AmountPicker value="2." onChange={vi.fn()} />);
+
+    expect(input).toHaveAttribute("aria-invalid", "false");
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("reads a leading dot as 0.", () => {
+    const onChange = vi.fn();
+    render(<AmountPicker value="" onChange={onChange} />);
+    fireEvent.change(screen.getByLabelText(/enter custom tip amount/i), {
+      target: { value: ".5" },
+    });
+
+    expect(onChange).toHaveBeenCalledWith("0.5");
   });
 });

@@ -262,6 +262,33 @@ describe("TipForm – failed transaction", () => {
   });
 });
 
+// ── Large tip confirmation focus ──────────────────────────────────────────────
+
+describe("TipForm – large tip confirmation focus", () => {
+  async function openConfirm() {
+    renderForm({ amount: "100", balance: 1000n * USDC });
+    expect(await screen.findByText(/Balance: \$1000\.00/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Send $100 USDC tip" }));
+  }
+
+  it("moves focus into the confirmation panel when it opens", async () => {
+    await openConfirm();
+
+    const panel = screen.getByRole("alert");
+    expect(panel).toHaveTextContent(/unusually large/i);
+    expect(panel).toHaveFocus();
+  });
+
+  it("returns focus to the Send button when the confirmation is cancelled", async () => {
+    await openConfirm();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await screen.findByText(/Balance: \$1000\.00/);
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send $100 USDC tip" })).toHaveFocus();
+  });
+});
+
 // ── Message label ─────────────────────────────────────────────────────────────
 
 describe("TipForm – message label", () => {

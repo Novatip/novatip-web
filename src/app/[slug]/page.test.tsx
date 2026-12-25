@@ -10,13 +10,14 @@
  * Covers:
  *   - The project-links footer is rendered after the main content
  *   - generateMetadata sets the canonical URL in the /alice form for both
- *     /alice and /@alice, and leaves the Open Graph URL alone
+ *     /alice and /@alice, and uses the same URL for the Open Graph URL
  */
 
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import TipPage, { generateMetadata } from "./page";
 import { resolverApi } from "@/lib/api";
+import { getQrPngUrl } from "@/lib/tipUrl";
 
 // The client build of React that vitest resolves has no cache(); a pass-through
 // is enough because the page only uses it to dedupe one request.
@@ -53,7 +54,9 @@ vi.mock("@/components/TipForm", () => ({
     <div data-testid="tip-form">{initialAmount ?? "none"}</div>
   ),
 }));
-vi.mock("@/components/QRDownload", () => ({ QRDownload: () => <div /> }));
+vi.mock("@/components/QRDownload", () => ({
+  QRDownload: ({ pngUrl }: { pngUrl: string }) => <div data-testid="qr-download">{pngUrl}</div>,
+}));
 vi.mock("@/components/SplitBreakdown", () => ({ SplitBreakdown: () => <div /> }));
 vi.mock("@/components/PublicSupportersFeed", () => ({
   PublicSupportersFeed: ({ tips }: { tips: unknown[] }) => (
@@ -98,6 +101,12 @@ describe("TipPage (/[slug])", () => {
     render(await TipPage({ params: Promise.resolve({ slug: "alice" }) }));
 
     expect(screen.getByTestId("supporters-feed")).toHaveTextContent("0");
+  });
+
+  it("passes QRDownload a URL built from the API origin, not the resolve response", async () => {
+    render(await TipPage({ params: Promise.resolve({ slug: "alice" }) }));
+
+    expect(screen.getByTestId("qr-download")).toHaveTextContent(getQrPngUrl("alice"));
   });
 });
 
@@ -145,9 +154,10 @@ describe("generateMetadata (/[slug])", () => {
     expect(at.alternates?.canonical).toBe(plain.alternates?.canonical);
   });
 
-  it("leaves the Open Graph URL as the backend's tipUrl", async () => {
+  it("uses the canonical URL for the Open Graph URL, whatever the backend's tipUrl", async () => {
     const metadata = await generateMetadata({ params: Promise.resolve({ slug: "@alice" }) });
 
-    expect(metadata.openGraph?.url).toBe("https://novatip.example/@alice");
+    expect(metadata.openGraph?.url).toBe(canonical());
+    expect(metadata.openGraph?.url).toBe(metadata.alternates?.canonical);
   });
 });

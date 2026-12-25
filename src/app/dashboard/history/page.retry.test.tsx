@@ -39,6 +39,6 @@ describe("HistoryPage – failed first load", () => {
     expect(await screen.findByText("great work")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(recent).toHaveBeenCalledTimes(2);
-    expect(recent.mock.calls[1]![3]).toBe(0);
+    expect(recent.mock.calls[1]![3]).toBeNull();
   });
 });
